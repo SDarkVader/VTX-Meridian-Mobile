@@ -18,7 +18,7 @@ export function compactMobileHeader(header=document.querySelector('header')){
    const marker=document.createComment('compact header · '+(element.id||element.className));
    element.before(marker);return {element,to,marker};
  });
- const media=matchMedia('(max-width: 800px), (pointer: coarse) and (max-width: 1000px)');
+ const media=matchMedia(new URLSearchParams(location.search).get('mobile')==='1'?'all':'(max-width: 800px), (pointer: coarse)');
  function apply(){
   const enabled=media.matches;
   header.classList.toggle('pocket-compact-header',enabled);

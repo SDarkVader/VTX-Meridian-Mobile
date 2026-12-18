@@ -10,6 +10,8 @@ Ride along as an AI pilot takes the Phantom past Meridian’s towers, or switch 
 <tr><td colspan="2">Live phone view of Reggie’s bank by the runway; native R10 capture of Steve flying over central Meridian.</td></tr>
 </table>
 
+**Android tablet update:** [Meridian gallery and next checks](docs/ANDROID-TABLET-GALLERY.md) · [Ricochet pilot debrief](docs/training/001-ricochet-tablet-helm.md)
+
 ## How it works
 
 - **One world, one solver, two connections.** The private preview runs the same Meridian world and MuJoCo vehicle models as the native game.

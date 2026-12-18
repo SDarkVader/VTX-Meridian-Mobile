@@ -1,5 +1,5 @@
 #pocket-mobile-bar[hidden]{display:none!important}
-#pocket-timing{display:block;flex:0 0 100%;font:11px/1.4 ui-monospace,monospace;color:#abd6cb}
+#pocket-timing{display:block;flex:0 0 auto;width:100%;font:11px/1.4 ui-monospace,monospace;color:#abd6cb}
 .pocket-mobile-watch #pocket-mobile-bar{display:flex;flex:0 0 100%;flex-wrap:wrap;align-items:center;gap:.4rem}
 .pocket-mobile-watch #pocket-mobile-bar summary{cursor:pointer;min-height:36px;padding:.45rem .65rem;border:1px solid #3e535a;border-radius:5px}
 .pocket-mobile-watch #pocket-mobile-bar details[open]{flex:0 0 100%}
@@ -19,3 +19,8 @@
   position:static; inset:auto; transform:none; display:flex; flex-wrap:wrap; gap:.35rem;
 }
 .pocket-mobile-watch #pocket-mobile-bar #phantom-cockpit-take:disabled {display:none}
+
+body.pocket-mobile-watch #keyboard-open{display:none!important}
+.pocket-mobile-watch #phantom-flight-readouts .pfd-engine {grid-template-columns:repeat(2,minmax(0,1fr))}
+.pocket-mobile-watch #phantom-flight-readouts .pfd-engine > div:has([data-flight="rpm"]) {display:none}
+.pocket-mobile-watch:has(#phantom-cockpit:not([hidden])) :is(#phantom-view-attitude,#phantom-view-compass,#phantom-viewfinder) {display:none!important}

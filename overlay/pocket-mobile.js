@@ -1,4 +1,4 @@
-const mobile=matchMedia('(max-width: 800px), (pointer: coarse) and (max-width: 1000px)');
+const mobile=matchMedia(new URLSearchParams(location.search).get('mobile')==='1'?'all':'(max-width: 800px), (pointer: coarse)');
 const values={frames:[],rtt:[],packets:[]};
 const enabled=new URLSearchParams(location.search).get('timing')==='1';
 let lastFrame=null,lastPacket=null,lastSample=null,missed=0,lastRun=null;
@@ -45,7 +45,7 @@ globalThis.vtxPocketFeed=function startPocketFeed(onView,onError){
       }finally{
         clearTimeout(timeout);
         if(current===request)current=null;
-        if(epoch===generation&&!document.hidden)timer=setTimeout(poll,400);
+        if(epoch===generation&&!document.hidden)timer=setTimeout(poll,mobile.matches ? 200 : 400);
       }
     })();
   }
@@ -87,7 +87,7 @@ function mount(){
   }
   if(deck)new MutationObserver(positionCockpitControls).observe(deck,{attributes:true,attributeFilter:['hidden']});
   if(enabled){
-    const timing=document.createElement('output');timing.id='pocket-timing';timing.setAttribute('aria-label','Browser performance diagnostics');header.append(timing);
+    const timing=document.createElement('output');timing.id='pocket-timing';timing.setAttribute('aria-label','Browser performance diagnostics');const workspace=document.querySelector('main');(workspace??header).after(timing);
     function update(){timing.value=`p95 · frames ${p95(values.frames)} ms · request ${p95(values.rtt)} ms · fresh samples ${p95(values.packets)} ms · missed ${missed}`;}
     update();setInterval(()=>{if(!document.hidden)update();},1000);
   }

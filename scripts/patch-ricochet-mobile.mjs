@@ -2,6 +2,23 @@
 // The existing Vercel owner gate must still front the harbour endpoints.
 export function patchRicochetPocketApp(source){
  const pairs=[
+  [
+   "  harbourControls.panel.scrollIntoView({block:'nearest'});",
+   `  if (document.body.classList.contains('pocket-mobile-watch')) {
+    // Let the vehicle picker close and restore focus first. The top of the
+    // page contains the helm and its compact Vehicle / Mission / View / Radio bar.
+    requestAnimationFrame(()=>{if(boatViewId===boat.id)window.scrollTo({top:0,behavior:'instant'});});
+   } else harbourControls.panel.scrollIntoView({block:'nearest'});`
+  ],
+  [
+   "if(cockpit){const state=harbourControls.state,boat=state?.boats?.find(b=>b.id===id);if(boat)updateBoatAvionics(rig,boat,state,now);}",
+   `if(cockpit){
+    const state=harbourControls.state,boat=state?.boats?.find(b=>b.id===id);
+    const mobileHelm=document.body.classList.contains('pocket-mobile-watch')&&id.startsWith('ricochet-');
+    if(boat&&(!mobileHelm||state.available===true))updateBoatAvionics(rig,boat,state,now);
+    else if(mobileHelm&&rig.avionics)rig.avionics.root.visible=false;
+   }`
+  ],
   ["const revealReady=harpieFrameReady||startupFrameReady(",
    "const verifiedBoat=boatViewId&&!replayFrames&&!worldUnavailable&&worldMatches(world,harbourEnvironment)&&harbourControls.state?.selectedId===boatViewId&&harbourLayer?.boats.get(boatViewId)?.bodies.get('airframe')?.visible&&harbourLayer?.boats.get(boatViewId)?.root.visible; if(verifiedBoat&&model)model.visible=false; const revealReady=verifiedBoat||harpieFrameReady||startupFrameReady("],
   ["boat.variant+' · '+boat.speed_mps.toFixed(2)", "(boat.model_revision||boat.variant)+' · '+boat.speed_mps.toFixed(2)"],

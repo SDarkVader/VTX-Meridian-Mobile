@@ -4,7 +4,7 @@ export function patchRadio(radio){
    const mounting="const refresh = () => {";
    const trackSelection="tracks = list.sort((a, b) => a.name.localeCompare(b.name));";
    if(![visibility,volume,mounting,trackSelection].every(anchor=>radio.includes(anchor)))throw Error('Unexpected approved radio source');
-   const media="const pocketRadioMobile = matchMedia('(max-width: 800px), (pointer: coarse) and (max-width: 1000px)');";
+   const media="const pocketRadioMobile = matchMedia(new URLSearchParams(location.search).get('mobile')==='1'?'all':'(max-width: 800px), (pointer: coarse)');";
    radio=media+"\n"+radio.replace(volume,"(pocketRadioMobile.matches || inCockpit ? 1 : OUTSIDE_LEVEL)")
      .replace(visibility,"panel.hidden = pocketRadioMobile.matches ? prefs.hidden !== false : (!inCockpit || prefs.hidden === true);")
      .replace("String(prefs.hidden !== true)","String(pocketRadioMobile.matches ? !panel.hidden : prefs.hidden !== true)")
