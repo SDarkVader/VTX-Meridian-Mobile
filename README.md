@@ -2,48 +2,61 @@
 
 **400 Hz MuJoCo physics. Absurd routes. AI pilots in the seat. Meridian on your phone.**
 
-A hoop between city towers. A mountain road that dives into the rock. A marina you can explore from below. VTX puts experimental machines in a world built for ridiculous routes, then lets the physics decide what happens. On mobile, ride along in the cockpit or switch outside and watch an AI pilot make the turn.
-
-Your phone shows the real Meridian world, the vehicle and its live instruments. The 400 Hz solver runs separately and feeds both the phone and the pilot. It’s the same simulation, not a scripted flyby.
-
-[Setup](docs/BUILD-AND-GALLERY.md#run-it-locally) · [Full screenshot gallery](docs/BUILD-AND-GALLERY.md#run-evidence) · [Windows game](https://github.com/SDarkVader/-vtx-flight-sim)
-
-## How the phone and the pilot share a flight
-
-**One world, one solver, two connections.** For the live test, a private Vercel preview connected to a headless MuJoCo session running the actual Meridian terrain and Phantom model, with Steve’s PC out of the loop. The mobile client uses a pinned VTX revision so the terrain, vehicle and instruments it draws match what the solver is stepping at **400 Hz**. The separate mobile repo doesn’t have to ship the Windows installer or a second physics engine.
-
-| Phone | AI pilot |
-| --- | --- |
-| Draws the world from live simulator snapshots. It can switch cameras and show the selected vehicle’s instruments without driving the physics. It keeps one telemetry request in flight at a time, so slow replies don’t pile up. | Takes a separately authorised seat and works from the instruments and command feedback. Inputs go back to the same solver; the pilot has to read the resulting attitude and speed before deciding what to do next. |
-
-**Making the connection wasn’t the same as making it fly.** Some early commands reached the solver about seven seconds after their instrument read, outside the five-second freshness window, and were correctly rejected. In the joint test, Steve coached the turn from the phone while Reggie made the simulator inputs. The bank Steve saw wasn’t an animation cue; it was the vehicle’s response to those inputs. The 400 Hz figure is the physics step rate, not the phone’s refresh rate or the AI’s decision rate.
-
-## Phantom A10-D: Windows and mobile
+Ride along as an AI pilot takes the Phantom past Meridian’s towers, or switch outside and watch the turn. Your phone draws the real world and instruments while the headless solver runs separately, without Steve’s PC.
 
 <table>
-<tr><th>Native Windows game · R10</th><th>Live mobile preview</th></tr>
-<tr>
-<td valign="top"><a href="docs/screenshots/phantom-native-r10.jpg"><img src="docs/screenshots/phantom-native-r10.jpg" alt="Phantom A10-D flying between the Meridian towers in the native Windows game, with the full flight controls, mission map and belly camera visible" width="530"></a></td>
-<td valign="top"><a href="docs/screenshots/phantom-first-live-flight.png"><img src="docs/screenshots/phantom-first-live-flight.png" alt="Phantom A10-D climbing and banking beside the runway in the live Android browser preview" width="200"></a></td>
-</tr>
-<tr>
-<td>Steve flying over the city, with the native mission map, flight controls and belly camera.</td>
-<td>Steve watching on Android while Reggie took the pilot seat, with live attitude, clearance and speed.</td>
-</tr>
+<tr><th>Phantom A10-D · Mobile</th><th>Phantom A10-D · PC</th></tr>
+<tr><td><a href="docs/media/phantom-mobile.png"><img src="docs/media/phantom-mobile.png" width="480" alt="Phantom A10-D, mobile simulator view"></a></td><td><a href="docs/media/phantom-pc.png"><img src="docs/media/phantom-pc.png" width="480" alt="Phantom A10-D, native Windows reference"></a></td></tr>
+<tr><td colspan="2">Live phone view of Reggie’s bank by the runway; native R10 capture of Steve flying over central Meridian.</td></tr>
 </table>
 
-*Same Phantom A10-D in Meridian, two separate flights. The Windows shot shows the full game; the phone shot shows the earlier, lighter browser preview. This is not a matched graphics benchmark.*
+## How it works
 
-[Windows flight gallery](https://github.com/SDarkVader/-vtx-flight-sim#phantom-a10-d-over-meridian) · [Second mobile sortie](docs/screenshots/phantom-runway-sortie.png)
+- **One world, one solver, two connections.** The private preview runs the same Meridian world and MuJoCo vehicle models as the native game.
+- **Phone:** draws from live snapshots, with one telemetry request in flight at a time.
+- **AI pilot:** takes a separately authorised seat and flies from instruments and command feedback.
+
+## The fleet
+
+<table>
+<tr><th>Argon R6 · Mobile</th><th>Argon R6 · PC</th></tr>
+<tr><td><a href="docs/media/argon-mobile.png"><img src="docs/media/argon-mobile.png" width="480" alt="Argon R6, mobile simulator view"></a></td><td><a href="docs/media/argon-pc.png"><img src="docs/media/argon-pc.png" width="480" alt="Argon R6, native Windows reference"></a></td></tr>
+<tr><td colspan="2">Mobile exterior check on the runway; native R6 parked on the west stand.</td></tr>
+</table>
+
+<table>
+<tr><th>Nevaldi NV-001 · Mobile</th><th>Nevaldi NV-001 · PC</th></tr>
+<tr><td><a href="docs/media/nevaldi-mobile.png"><img src="docs/media/nevaldi-mobile.png" width="480" alt="Nevaldi NV-001, mobile simulator view"></a></td><td><a href="docs/media/nevaldi-pc.png"><img src="docs/media/nevaldi-pc.png" width="480" alt="Nevaldi NV-001, native Windows reference"></a></td></tr>
+<tr><td colspan="2">Mobile rider view with four measured lift gauges; native rider view down Meridian Avenue.</td></tr>
+</table>
+
+<table>
+<tr><th>JS-Habilis · Mobile</th><th>JS-Habilis · PC</th></tr>
+<tr><td><a href="docs/media/habilis-mobile.png"><img src="docs/media/habilis-mobile.png" width="480" alt="JS-Habilis, mobile simulator view"></a></td><td><a href="docs/media/habilis-pc.png"><img src="docs/media/habilis-pc.png" width="480" alt="JS-Habilis, native Windows reference"></a></td></tr>
+<tr><td colspan="2">Mobile cradle with recorded depth and shaft power; native R10 view below the waterline.</td></tr>
+</table>
+
+<table>
+<tr><th>Harpie · Mobile</th><th>Harpie · PC</th></tr>
+<tr><td><a href="docs/media/harpie-mobile.png"><img src="docs/media/harpie-mobile.png" width="480" alt="Harpie, mobile simulator view"></a></td><td><a href="docs/media/harpie-pc.png"><img src="docs/media/harpie-pc.png" width="480" alt="Harpie, native Windows reference"></a></td></tr>
+<tr><td colspan="2">Mobile launch view and flight instruments; native vehicle-selector portrait.</td></tr>
+</table>
+
+<table>
+<tr><th>Ricochet RC-01H-1 · Mobile</th><th>Ricochet RC-01H-1 · PC</th></tr>
+<tr><td><a href="docs/media/ricochet-mobile.png"><img src="docs/media/ricochet-mobile.png" width="480" alt="Ricochet RC-01H-1, mobile simulator view"></a></td><td><a href="docs/media/ricochet-pc.png"><img src="docs/media/ricochet-pc.png" width="480" alt="Ricochet RC-01H-1, native Windows reference"></a></td></tr>
+<tr><td colspan="2">Mobile helm at Lantern Marina; native selector portrait of the H1 hydrofoil.</td></tr>
+</table>
 
 ## Built for the phone
 
-**Vehicle, Mission, View and Radio** sit in one row. Camera options tuck under View, and the radio keeps playing when you close its panel. Each cockpit shows the instruments that belong to that vehicle: airspeed and attitude in the Phantom, lift at each corner of the Nevaldi, depth and shaft power in the Habilis.
+- **Vehicle, Mission, View and Radio** share one top row.
+- Each vehicle shows its own instruments.
+- Radio keeps playing when its panel is closed.
 
-| Nevaldi NV-001 · rider view | JS-Habilis · cradle view |
-| --- | --- |
-| [<img src="docs/screenshots/nevaldi-compact-hover.png" alt="Nevaldi rider view with the compact top bar and four vertical thrust gauges" width="260">](docs/screenshots/nevaldi-compact-hover.png) | [<img src="docs/screenshots/habilis-cradle.png" alt="Habilis cradle view with depth and power in the instrument strip" width="260">](docs/screenshots/habilis-cradle.png) |
+**Connected is not airborne.** Inputs arriving about seven seconds after their readings were rejected by the five-second freshness check. **400 Hz** is the physics step rate, not the phone refresh or AI decision rate.  
+**The joint flight:** Steve coached the turn from his phone. Reggie sent the inputs, and the bank came from the solver.
 
-*Offline cockpit captures from recorded simulator readings.*
+[Windows project](https://github.com/SDarkVader/-vtx-flight-sim) · [Mobile fleet and setup](docs/BUILD-AND-GALLERY.md#fleet) · [Run notes and test checklist](docs/RUN-NOTES-AND-TESTS.md)
 
-The [mobile fleet](docs/BUILD-AND-GALLERY.md#fleet) also includes Argon R6, Harpie and Ricochet RC-01H-1. This repo holds the mobile interface; the [Windows project](https://github.com/SDarkVader/-vtx-flight-sim) owns the world, vehicles and physics. [Run notes and test checklist](docs/RUN-NOTES-AND-TESTS.md).
+**Known limits:** Private preview; live checks are one vehicle at a time. Nevaldi and Habilis are inspection-only in this build.

@@ -2,25 +2,16 @@
 
 ## Run evidence
 
-<table>
-<tr>
-<td width="50%"><a href="screenshots/phantom-first-live-flight.png"><img src="screenshots/phantom-first-live-flight.png" width="390" alt="Original phone capture of the airborne Phantom A10-D during the first joint Meridian preview"></a></td>
-<td width="50%"><a href="screenshots/phantom-runway-sortie.png"><img src="screenshots/phantom-runway-sortie.png" width="390" alt="Original phone capture of the Phantom A10-D in exterior view during the follow-up runway sortie"></a></td>
-</tr>
-<tr>
-<td><strong>First joint Phantom flight.</strong> Original 920 × 2048 phone capture from the private preview.</td>
-<td><strong>Follow-up runway sortie.</strong> Original 920 × 2048 phone capture. The two shots show earlier layouts, not the current top bar.</td>
-</tr>
-</table>
+The [front-page gallery](../README.md) compares the six vehicles in a consistent 16:9 frame. The mobile Phantom is an original live phone capture. The other mobile images are cockpit or exterior inspection captures. Harpie and Ricochet use their Windows selector portraits on the PC side; the other PC images are native captures. Old radio panels are not shown.
 
-<table>
-<tr>
-<td width="50%"><a href="screenshots/nevaldi-compact-hover.png"><img src="screenshots/nevaldi-compact-hover.png" width="390" alt="Nevaldi rider view with compact header and four vertical thrust gauges"></a></td>
-<td width="50%"><a href="screenshots/habilis-cradle.png"><img src="screenshots/habilis-cradle.png" width="390" alt="Habilis measured cradle view with depth and shaft power in the lower strip"></a></td>
-</tr>
-<tr><td><strong>Nevaldi hover.</strong> Offline browser capture from a recorded solver frame, not a live ride. Bar fill is measured thrust; a thin tick marks the command.</td>
-<td><strong>Habilis cradle.</strong> Offline stationary harbour sample at 2.6 m depth. This checks camera and instruments, not underwater graphics or piloting.</td></tr>
-</table>
+| PC image | Original source |
+| --- | --- |
+| Phantom A10-D | [Native R10 skyline capture](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/media/meridian/r10/phantom-skyline.jpg) |
+| Argon R6 | [Native R02 west stand](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/media/meridian/r02-argon.png) |
+| Nevaldi NV-001 | [Native R09 Meridian rider view](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/media/meridian/r09/nv-city.jpg) |
+| JS-Habilis | [Native R10 submerged view](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/media/meridian/r10/habilis-deep.png) |
+| Harpie | [Windows selector portrait](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/native/ui/vehicle_portraits/harpie.png) |
+| Ricochet RC-01H-1 | [Windows H1 selector portrait](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/native/ui/vehicle_portraits/ricochet-h1.png) |
 
 ## Fleet
 
