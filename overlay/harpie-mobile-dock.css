@@ -1,0 +1,20 @@
+.pocket-mobile-harpie-cockpit #keyboard-open {display:none}
+.pocket-mobile-harpie-cockpit #viewport:has(#harpie-mobile-flight-strip:not([hidden])) #cockpit-instruments {display:none}
+.pocket-mobile-harpie-cockpit #pocket-mobile-bar #cockpit-look:not([hidden]) {position:static;inset:auto;transform:none;display:flex;gap:.35rem;flex-wrap:wrap}
+#harpie-mobile-flight-strip[hidden] {display:none}
+.pocket-mobile-harpie-cockpit #harpie-mobile-flight-strip:not([hidden]) {
+ position:absolute;z-index:6;inset:auto 6px 6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:4px;padding:5px 6px;background:rgb(9 18 27 / .88);color:#e2eff4;border:1px solid #556d7a;border-radius:5px;pointer-events:none
+}
+#harpie-mobile-flight-strip > div {min-width:0;display:grid;grid-template-columns:auto 1fr;column-gap:2px;align-items:baseline}
+#harpie-mobile-flight-strip span {grid-column:1/-1;font:9px/1.1 system-ui;color:#b3c5d1;text-transform:uppercase}
+#harpie-mobile-flight-strip strong {font:11px/1.2 ui-monospace,monospace}
+#harpie-mobile-flight-strip small {font-size:8px}
+#harpie-mobile-attitude[hidden] {display:none}
+.pocket-mobile-harpie-cockpit #harpie-mobile-attitude:not([hidden]) {
+ position:absolute;bottom:54px;left:6px;z-index:6;width:116px;
+ pointer-events:none;background:rgb(9 18 27 / .78);color:#e2eff4;
+ border:1px solid #556d7a;border-radius:5px;text-align:center;
+}
+#harpie-mobile-attitude canvas {display:block;width:100%;height:39px}
+#harpie-mobile-attitude output {display:block;padding:0 3px 4px;white-space:pre;font:10px/1.2 ui-monospace,monospace}

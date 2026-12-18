@@ -1,0 +1,46 @@
+/* Existing cockpit and radio styles are intentionally outside this file. */
+header.pocket-compact-header {
+ display:block;min-height:0;height:auto;padding:5px 8px 6px;
+}
+header.pocket-compact-header > .brand,
+header.pocket-compact-header > .header-actions {display:none!important}
+header.pocket-compact-header #pocket-mobile-bar {
+ display:grid; grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;align-items:start;
+}
+header.pocket-compact-header #pocket-compact-info {
+ grid-column:1/-1;min-width:0;min-height:26px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;
+}
+header.pocket-compact-header #view-sync {
+ position:static!important;inset:auto!important;translate:none!important;transform:none!important;
+ justify-self:start;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ padding:3px 5px!important;font-size:10px!important;line-height:1.2!important;
+}
+header.pocket-compact-header #environment-switch,header.pocket-compact-header #environment-switch button {
+ width:auto;max-width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ padding:3px 5px;min-height:24px;margin:0;font-size:9px;line-height:1.15;
+}
+header.pocket-compact-header #environment-switch {padding:0}
+header.pocket-compact-header #pocket-mobile-bar > #models {grid-area:2/1}
+header.pocket-compact-header #pocket-mobile-bar > [aria-controls="mission-drawer"] {grid-area:2/2}
+header.pocket-compact-header #pocket-mobile-bar > details {grid-area:2/3;min-width:0}
+header.pocket-compact-header #pocket-mobile-bar > #game-radio {grid-area:2/4}
+header.pocket-compact-header #pocket-mobile-bar > :is(button,details > summary),
+header.pocket-compact-header #pocket-mobile-bar > details > summary {
+ box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;
+ width:100%;min-width:0;height:36px;min-height:36px;margin:0;padding:4px;
+ font:600 11px/1.15 system-ui;white-space:nowrap;text-align:center;border-radius:5px;
+}
+header.pocket-compact-header #pocket-mobile-bar > details > summary::after {content:'▾';font-size:9px}
+header.pocket-compact-header #pocket-mobile-bar > details > summary::-webkit-details-marker {display:none}
+header.pocket-compact-header #pocket-mobile-bar > #models {font-size:0}
+header.pocket-compact-header #pocket-mobile-bar > #models::after {content:'Vehicle';font-size:11px}
+header.pocket-compact-header #pocket-mobile-bar > details[open] {display:contents}
+header.pocket-compact-header #pocket-mobile-bar > details[open] > summary {grid-area:2/3}
+header.pocket-compact-header #pocket-mobile-bar > details > :is(#view-tools,#cockpit-look,#pocket-compact-secondary),
+header.pocket-compact-header #pocket-mobile-bar > :is(#cockpit-radio,#phantom-cockpit-take) {grid-column:1/-1}
+header.pocket-compact-header #pocket-mobile-bar > details:not([open]) > :not(summary),
+header.pocket-compact-header #pocket-mobile-bar [hidden] {display:none!important}
+header.pocket-compact-header #pocket-compact-secondary {display:flex;flex-wrap:wrap;gap:5px}
+header.pocket-compact-header #pocket-compact-secondary :is(.workspace-tabs,.workspace-pages) {display:contents}
+header.pocket-compact-header #pocket-compact-secondary .status {flex:1 0 100%;margin:3px 0 0}
+header.pocket-compact-header #pocket-compact-secondary button {font-size:11px;min-height:30px;padding:4px 7px}

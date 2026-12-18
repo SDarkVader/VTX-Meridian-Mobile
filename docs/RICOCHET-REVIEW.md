@@ -1,0 +1,5 @@
+# Ricochet RC-01H-1 mobile cockpit review
+Source: Windows R10 commit 21a5d683df6851835d1ffb3f19b076997356b563. Verified in a dedicated single-server test. The spawned harbour worker now loads the same Meridian survey registration as the parent, as the native launcher does. No terrain, vehicle, camera or solver physics changes.
+Capture: profile rc01-hydrofoil-ski-v1, boat ricochet-marina, moored at Lantern Marina. Actual hull geometry hash matches the selected boat configuration. 0.0 m/s, 180°, 10.00 kg are captured values. The selected feed does not supply under-keel clearance; display unavailable, never zero. Trim and heel are derived from the selected hull's measured pose, not estimated from the camera.
+Visual test: true water/helm paint; eye position agrees with the stock Ricochet camera; helm/chase/helm switches, keyboard box off the viewport, Look in the header, existing Radio unchanged.
+No deployment: stock hosted relay still needs owner-only Harbour paths reviewed before integration. Static fixture confirms only browser picture and navigation, not mobile network or piloting performance.

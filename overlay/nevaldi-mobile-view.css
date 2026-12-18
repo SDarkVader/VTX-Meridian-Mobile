@@ -1,0 +1,32 @@
+#nevaldi-mobile-dock[hidden],#nevaldi-mobile-dock [hidden] {display:none}
+#nevaldi-mobile-dock:not([hidden]) {
+ position:absolute;z-index:6;inset:auto 6px 6px;display:grid;grid-template-columns:minmax(0,1fr) clamp(113px,30%,137px);gap:6px;pointer-events:none;color:#e2eff4;
+}
+#nevaldi-mobile-dock > section {box-sizing:border-box;min-height:50px;background:rgb(9 18 27 / .88);border:1px solid #556d7a;border-radius:5px}
+#nevaldi-mobile-dock .nv-readings {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px}
+#nevaldi-mobile-dock .nv-readings > div {min-width:0;display:flex;flex-direction:column;gap:3px}
+#nevaldi-mobile-dock span {font:9px/1.1 system-ui;color:#b3c5d1;text-transform:uppercase}
+#nevaldi-mobile-dock strong {font:9px/1.2 ui-monospace,monospace;white-space:nowrap}
+#nevaldi-mobile-dock .nv-attitude {text-align:center}
+#nevaldi-mobile-dock canvas {display:block;width:100%;height:33px}
+#nevaldi-mobile-dock output {display:block;padding:0 3px 4px;white-space:pre;font:9px/1.2 ui-monospace,monospace}
+.pocket-mobile-watch.pocket-nevaldi-focus #viewport :is(#keyboard-open,#cockpit-instruments,#attitude,#cockpit-frame) {display:none}
+.pocket-mobile-watch.pocket-nevaldi-focus #pocket-mobile-bar #cockpit-look:not([hidden]) {position:static;inset:auto;transform:none;display:flex;gap:.35rem;flex-wrap:wrap}
+@media (max-width:380px){
+ #nevaldi-mobile-dock .nv-readings {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.pocket-mobile-watch.pocket-nevaldi-focus footer {display:none!important}
+#nevaldi-mobile-dock:not([hidden]) {background:#0d1b25;border-radius:5px}
+#nevaldi-mobile-dock > section {background:#0d1b25}
+/* One compact vertical instrument block, beside the existing readouts. */
+#nevaldi-mobile-dock .nv-thrust-mini {padding:2px 5px 0}
+#nevaldi-mobile-dock .nv-thrust-mini > small {display:block;font:8px/1.2 system-ui;color:#b3c5d1;letter-spacing:.03em}
+#nevaldi-mobile-dock .nv-thrust-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+#nevaldi-mobile-dock .nv-thrust-grid > div {display:grid;justify-items:center;gap:1px;min-width:0}
+#nevaldi-mobile-dock .nv-thrust-grid span {font:8px/1 system-ui}
+#nevaldi-mobile-dock .nv-thrust-grid output {font:8px/1 ui-monospace,monospace;white-space:nowrap;padding:0}
+#nevaldi-mobile-dock .nv-lift-bar {position:relative;width:9px;height:16px;background:#162e3a;border:1px solid #4a6373}
+#nevaldi-mobile-dock .nv-lift-bar > i,#nevaldi-mobile-dock .nv-lift-bar > b {position:absolute;left:0;right:0;bottom:0}
+#nevaldi-mobile-dock .nv-lift-bar > i {background:#65d9e9}
+#nevaldi-mobile-dock .nv-lift-bar > b {left:-2px;right:-2px;height:1px;background:#e4ebeb}
+#nevaldi-mobile-dock .nv-attitude canvas {height:18px}

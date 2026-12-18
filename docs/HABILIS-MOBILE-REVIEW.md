@@ -1,0 +1,4 @@
+# JS-Habilis mobile review
+Source world: Meridian 33.1 r9 (verified fingerprint). Source rig and skin: JS-Habilis R0.1, package f4c7ccc; model and asset hashes checked against the pinned manifest. The cabin sill and exterior lens follow the native Meridian presentation at 21a5d683. The camera follows the measured cockpit cradle rather than the hull and uses the native 57° field of view.
+The browser loads Habilis from the standard selector. Its mobile dock uses the solver's speed, depth, shaft power, boost remaining, cradle roll and hull pitch. Other vehicles' telemetry does not drive the dock. The captured offline sample is a 200-tick stationary harbour inspection; 2.568 m depth and 15.0 seconds of boost remaining. This validates the data and layout, not mobile underwater rendering fidelity, live pilot authority, or a deployed test.
+Existing aircraft and bike cockpit files stay pinned. No fleet or production deployment.

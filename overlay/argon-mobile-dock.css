@@ -1,0 +1,17 @@
+.pocket-mobile-argon-cockpit #keyboard-open {display:none}
+.pocket-mobile-argon-cockpit #pocket-mobile-bar #cockpit-look:not([hidden]) {
+ position:static; inset:auto; transform:none; display:flex; gap:.35rem; flex-wrap:wrap;
+}
+/* The original clearance / vertical speed / ground speed / power / fuel nodes. */
+.pocket-mobile-argon-cockpit #viewport:has(#argon-mobile-flight-strip:not([hidden])) #cockpit-instruments {display:none}
+#argon-mobile-flight-strip[hidden] {display:none}
+.pocket-mobile-argon-cockpit #argon-mobile-flight-strip:not([hidden]) {
+ position:absolute; z-index:6; inset:auto 6px 6px;
+ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px;
+ padding:5px 6px; background:rgb(9 18 27 / .88); color:#e2eff4;
+ border:1px solid #556d7a; border-radius:5px; pointer-events:none;
+}
+#argon-mobile-flight-strip > div {min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:3px}
+#argon-mobile-flight-strip > div > span {font:9px/1.1 system-ui;color:#b3c5d1}
+#argon-mobile-flight-strip strong {font:11px/1.2 ui-monospace,monospace;white-space:nowrap}
+#argon-mobile-flight-strip small {font-size:8px;margin-left:2px}

@@ -1,0 +1,8 @@
+dist/
+.env*
+.vercel/
+*.log
+*.zip
+node_modules/
+__pycache__/
+*.pyc
