@@ -1,8 +1,10 @@
 # VTX Meridian Mobile
 
-**Ride along in Vaderland. Watch a pilot fly Meridian from your phone.**
+**400 Hz MuJoCo physics. Absurd routes. AI pilots in the seat. Meridian on your phone.**
 
-Follow the Phantom down the runway, switch to the outside camera for the turn, then come back inside to check the instruments. The phone and the pilot share one live MuJoCo session. The simulator runs separately; your phone shows the world, the vehicle and its readings.
+A hoop between city towers. A mountain road that dives into the rock. A marina you can explore from below. VTX puts experimental machines in a world built for ridiculous routes, then lets the physics decide what happens. On mobile, ride along in the cockpit or switch outside and watch an AI pilot make the turn.
+
+Your phone shows the real Meridian world, the vehicle and its live instruments. The 400 Hz solver runs separately and feeds both the phone and the pilot. It’s the same simulation, not a scripted flyby.
 
 [Setup](docs/BUILD-AND-GALLERY.md#run-it-locally) · [Full screenshot gallery](docs/BUILD-AND-GALLERY.md#run-evidence) · [Windows game](https://github.com/SDarkVader/-vtx-flight-sim)
 
