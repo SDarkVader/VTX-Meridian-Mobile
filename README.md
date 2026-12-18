@@ -18,15 +18,23 @@ Your phone shows the real Meridian world, the vehicle and its live instruments. 
 
 **Making the connection wasn’t the same as making it fly.** Some early commands reached the solver about seven seconds after their instrument read, outside the five-second freshness window, and were correctly rejected. In the joint test, Steve coached the turn from the phone while Reggie made the simulator inputs. The bank Steve saw wasn’t an animation cue; it was the vehicle’s response to those inputs. The 400 Hz figure is the physics step rate, not the phone’s refresh rate or the AI’s decision rate.
 
-## Phantom A10-D over Meridian
+## Phantom A10-D: Windows and mobile
 
-Steve watched from his phone while Reggie took the pilot seat. The Phantom lifted off, climbed and banked left. We went back for a second sortie, this time using the runway.
+<table>
+<tr><th>Native Windows game · R10</th><th>Live mobile preview</th></tr>
+<tr>
+<td valign="top"><a href="docs/screenshots/phantom-native-r10.jpg"><img src="docs/screenshots/phantom-native-r10.jpg" alt="Phantom A10-D flying between the Meridian towers in the native Windows game, with the full flight controls, mission map and belly camera visible" width="530"></a></td>
+<td valign="top"><a href="docs/screenshots/phantom-first-live-flight.png"><img src="docs/screenshots/phantom-first-live-flight.png" alt="Phantom A10-D climbing and banking beside the runway in the live Android browser preview" width="200"></a></td>
+</tr>
+<tr>
+<td>Steve flying over the city, with the native mission map, flight controls and belly camera.</td>
+<td>Steve watching on Android while Reggie took the pilot seat, with live attitude, clearance and speed.</td>
+</tr>
+</table>
 
-| First live flight | Follow-up runway sortie |
-| --- | --- |
-| [<img src="docs/screenshots/phantom-first-live-flight.png" alt="Phantom A10-D airborne over Meridian in the first private preview" width="260">](docs/screenshots/phantom-first-live-flight.png) | [<img src="docs/screenshots/phantom-runway-sortie.png" alt="Phantom A10-D in exterior view beside the runway during the follow-up sortie" width="260">](docs/screenshots/phantom-runway-sortie.png) |
+*Same Phantom A10-D in Meridian, two separate flights. The Windows shot shows the full game; the phone shot shows the earlier, lighter browser preview. This is not a matched graphics benchmark.*
 
-*Original phone captures from the private preview. The current cockpit layout is shown below.*
+[Windows flight gallery](https://github.com/SDarkVader/-vtx-flight-sim#phantom-a10-d-over-meridian) · [Second mobile sortie](docs/screenshots/phantom-runway-sortie.png)
 
 ## Built for the phone
 
