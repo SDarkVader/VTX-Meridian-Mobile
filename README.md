@@ -8,6 +8,16 @@ Your phone shows the real Meridian world, the vehicle and its live instruments. 
 
 [Setup](docs/BUILD-AND-GALLERY.md#run-it-locally) · [Full screenshot gallery](docs/BUILD-AND-GALLERY.md#run-evidence) · [Windows game](https://github.com/SDarkVader/-vtx-flight-sim)
 
+## How the phone and the pilot share a flight
+
+**One world, one solver, two connections.** For the live test, a private Vercel preview connected to a headless MuJoCo session running the actual Meridian terrain and Phantom model, with Steve’s PC out of the loop. The mobile client uses a pinned VTX revision so the terrain, vehicle and instruments it draws match what the solver is stepping at **400 Hz**. The separate mobile repo doesn’t have to ship the Windows installer or a second physics engine.
+
+| Phone | AI pilot |
+| --- | --- |
+| Draws the world from live simulator snapshots. It can switch cameras and show the selected vehicle’s instruments without driving the physics. It keeps one telemetry request in flight at a time, so slow replies don’t pile up. | Takes a separately authorised seat and works from the instruments and command feedback. Inputs go back to the same solver; the pilot has to read the resulting attitude and speed before deciding what to do next. |
+
+**Making the connection wasn’t the same as making it fly.** Some early commands reached the solver about seven seconds after their instrument read, outside the five-second freshness window, and were correctly rejected. In the joint test, Steve coached the turn from the phone while Reggie made the simulator inputs. The bank Steve saw wasn’t an animation cue; it was the vehicle’s response to those inputs. The 400 Hz figure is the physics step rate, not the phone’s refresh rate or the AI’s decision rate.
+
 ## Phantom A10-D over Meridian
 
 Steve watched from his phone while Reggie took the pilot seat. The Phantom lifted off, climbed and banked left. We went back for a second sortie, this time using the runway.
