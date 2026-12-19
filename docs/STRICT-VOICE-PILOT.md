@@ -86,3 +86,15 @@ python tests/verify_voice_pilot_local.py /tmp/meridian-strict-voice
 The first suite uses an isolated HTTP application and fake backend. The
 second requires a fresh local simulator, is unrelated to a live player session,
 and checks admission of two combined neutral setpoints (not a flight script).
+
+### One-use external instrument proof
+
+The optional startup argument is the SHA-256 digest of the full randomly
+generated reader Authorization header, not the reader secret. Keep the
+header outside chat, logs and GitHub. While still in Manual the owner uses
+**Share instruments**. A trusted client may then POST an empty JSON object to
+`/api/voice-seat/paired-instruments` over the pinned HTTPS origin. The pending
+owner grant expires after 90 seconds and is tied to the current run and clock.
+The reader returns only the same projected instrument fields, once per
+preview launch. It cannot arm, propose, execute, read world data or mark the
+full AI pilot as connected. This proves remote telemetry, not voice control.

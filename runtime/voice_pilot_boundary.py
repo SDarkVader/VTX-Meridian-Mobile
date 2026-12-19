@@ -1,6 +1,7 @@
 """Strict Meridian Mobile voice pilot. Never give the model HTTP credentials or tools."""
 import asyncio
 from dataclasses import dataclass
+import hashlib
 import hmac
 import json
 import math
@@ -12,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 PREFIX = "/api/voice-seat"
 HOST_PATHS = {PREFIX + "/instruments", PREFIX + "/turn", PREFIX + "/execute"}
+PAIRED_INSTRUMENTS = PREFIX + "/paired-instruments"
 OWNER_PATHS = {PREFIX + "/observe-grant", PREFIX + "/arm", PREFIX + "/disarm",
                PREFIX + "/ui-status", PREFIX + "/toggle"}
 CONTROL_LIMITS = {"collective": (0.0, 1.0), "pitch": (-1.0, 1.0),
@@ -104,7 +106,7 @@ class Turn:
 
 
 class VoiceBoundary:
-    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None):
+    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None, instrument_reader_sha256=None):
         if not owner_token or not voice_host_token or owner_token == voice_host_token:
             raise ValueError("Separate owner and voice host credentials are required")
         self.backend, self.clock = backend, clock
@@ -113,6 +115,10 @@ class VoiceBoundary:
         self.origin = public_origin.encode("ascii") if public_origin else None
         self.public_host = self.origin.removeprefix(b"https://") if self.origin else None
         self.browser_authorized = browser_authorized
+        self.instrument_reader_digest = bytes.fromhex(instrument_reader_sha256) if instrument_reader_sha256 else None
+        if self.instrument_reader_digest is not None and (len(self.instrument_reader_digest) != 32 or self.public_host is None):
+            raise ValueError('One-use reader requires a SHA-256 digest and the exact HTTPS origin')
+        self.instrument_delivered = False
         self.read_grant = self.last_read = self.seat = self.turn = None
         self.lock = asyncio.Lock()
 
@@ -156,6 +162,7 @@ class VoiceBoundary:
         return {"active": active, "authority": state["authority"], "paused": state["paused"],
                 "run_id": state["run_id"], "epoch": state["epoch"], "linked": active and self.linked(state),
                 "reading": bool(self.read_grant and self.clock() < self.read_grant[1]),
+                "instrument_delivered": self.instrument_delivered,
                 "ai_armed": valid and bool(self.seat) and seat == self.seat}
 
     async def toggle(self, body):
@@ -214,6 +221,15 @@ class VoiceBoundary:
                     raise Refused()
                 self.read_grant = (self.observation_binding(), self.clock() + READ_TTL)
                 return {"instruments_only": True, "expires_in_s": READ_TTL}
+            if path == PAIRED_INSTRUMENTS:
+                grant = self.read_grant
+                if body or self.instrument_delivered or not grant or self.clock() >= grant[1] or self.observation_binding() != grant[0]:
+                    raise Refused()
+                reading = project(self.backend.observe())
+                if self.observation_binding() != grant[0]:
+                    raise Refused()
+                self.instrument_delivered = True
+                return {'instruments': reading}
             if path == PREFIX + "/instruments":
                 grant = self.read_grant
                 if body or not grant or self.clock() >= grant[1] or self.observation_binding() != grant[0]:
@@ -275,6 +291,8 @@ class VoiceBoundary:
         async def app(scope, receive, send):
             headers = [v for k, v in scope.get("headers", []) if k.lower() == b"authorization"]
             host = any(hmac.compare_digest(v, self.host_auth) for v in headers)
+            paired = self.instrument_reader_digest is not None and any(
+                hmac.compare_digest(hashlib.sha256(v).digest(), self.instrument_reader_digest) for v in headers)
             owner = len(headers) == 1 and hmac.compare_digest(headers[0], self.owner_auth)
             path = scope.get("path", "")
             # Cookie authentication is only for the HTTPS owner UI, with an exact
@@ -290,14 +308,15 @@ class VoiceBoundary:
             legacy = (normalized.startswith("/api/pilot/") or normalized in {"/api/pilot", "/api/objective", "/mcp"}
                       or path.startswith("/mcp/")) and normalized != "/api/pilot/status"
             boundary_path = path == PREFIX or path.startswith(PREFIX + "/")
-            if scope["type"] == "websocket" and (host or legacy or boundary_path):
+            if scope["type"] == "websocket" and (host or paired or legacy or boundary_path):
                 return await send({"type": "websocket.close", "code": 1008})
             if scope["type"] != "http":
                 return await inner(scope, receive, send)
-            if legacy or host or boundary_path:
+            if legacy or host or paired or boundary_path:
                 authorized = (scope.get("method") == "POST" and not scope.get("query_string") and
-                              ((host and len(headers) == 1 and path in HOST_PATHS) or
-                               (owner and path in OWNER_PATHS)))
+                              ((host and not paired and len(headers) == 1 and path in HOST_PATHS) or
+                               (owner and not paired and path in OWNER_PATHS) or
+                               (paired and len(headers) == 1 and path == PAIRED_INSTRUMENTS)))
                 if self.public_host is not None:
                     # This wrapper sits in front of FastAPI's host middleware.
                     # Verify the proxy's original Host here; never trust forwarded headers.

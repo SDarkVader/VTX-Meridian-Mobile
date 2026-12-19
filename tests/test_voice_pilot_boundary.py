@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -230,6 +231,33 @@ class Wire(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(taken.json()["paused"])
         self.assertEqual((await self.post("execute", p)).status_code,409)
         self.assertFalse(self.backend.actions)
+
+    async def test_paired_reader_is_external_read_only_and_one_use(self):
+        origin = "https://pilot-test.ukwest.cloudapp.azure.com"
+        key = "Bearer test-reader-separate-from-host-and-owner"
+        digest = hashlib.sha256(key.encode()).hexdigest()
+        read = {"Authorization": key}
+        async def inner(*_):
+            self.fail("paired reader escaped its own boundary")
+        boundary = VoiceBoundary(self.backend, "cockpit-test", "voice-host-test",
+                                 public_origin=origin, clock=lambda:self.now,
+                                 instrument_reader_sha256=digest)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=boundary.wrap(inner)),base_url=origin) as client:
+            base = "/api/voice-seat/"
+            self.assertEqual((await client.post(base+"paired-instruments",json={},headers=read)).status_code,409)
+            self.assertEqual((await client.post(base+"observe-grant",json={},headers=OWNER)).status_code,200)
+            for path in ("/api/world","/api/view","/api/action",base+"instruments",base+"turn",base+"execute",base+"toggle",base+"observe-grant"):
+                self.assertEqual((await client.post(path,json={},headers=read)).status_code,403)
+            self.assertEqual((await client.post(base+"paired-instruments",json={},headers={**read,"Host":"bad.example"})).status_code,403)
+            self.assertEqual((await client.post(base+"paired-instruments",json={},headers=HOST)).status_code,403)
+            payload = await client.post(base+"paired-instruments",json={},headers=read)
+            self.assertEqual(payload.status_code,200,payload.text)
+            self.assertEqual(set(payload.json()),{"instruments"})
+            self.assertNotIn("gnss_xy_m",payload.json()["instruments"])
+            self.assertEqual((await client.post(base+"paired-instruments",json={},headers=read)).status_code,409)
+            self.assertEqual((await client.post(base+"ui-status",json={},headers=OWNER)).json()["linked"],False)
+            self.assertEqual(self.backend.live["authority"],"manual")
+            self.assertEqual(self.backend.actions,[])
 
     async def test_browser_cookie_requires_exact_azure_origin_and_no_bearer(self):
         origin="https://pilot-test.ukwest.cloudapp.azure.com"

@@ -2,10 +2,12 @@
 set -euo pipefail
 umask 077
 d=/var/tmp/vtx-phone.p62U6f
-if [[ $# != 2 ]]; then printf '%s\n' 'Usage: start-azure-idle-preview.sh STAGED_DIR PINNED_COMMIT' >&2; exit 2; fi
+if [[ $# -lt 2 || $# -gt 3 ]]; then printf '%s\n' 'Usage: start-azure-idle-preview.sh STAGED_DIR PINNED_COMMIT [READER_SHA256]' >&2; exit 2; fi
 w=$(realpath "$1")
 rev=$2
 [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+reader_digest=${3:-}
+[[ -z "$reader_digest" || "$reader_digest" =~ ^[0-9a-f]{64}$ ]]
 h=vtx-mobile-test.ukwest.cloudapp.azure.com
 test "$(git -C "$w" rev-parse HEAD)" = "$rev"
 test -s "$w/public-voice/pocket-voice-seat.mjs"
@@ -24,7 +26,7 @@ find "$d/solver" -mindepth 1 -maxdepth 1 ! -name public ! -name pocket_fleet_can
 cp -a --reflink=auto "$w/public-voice" "$root/public"
 chown -R azureuser:azureuser "$root/public"
 install -o azureuser -g azureuser -m 0644 "$w/runtime/pocket_fleet_candidate.py" "$w/runtime/voice_pilot_boundary.py" "$root/"
-systemd-run --quiet --unit="$solver" -p User=azureuser -p NoNewPrivileges=yes -p RuntimeMaxSec=900 --setenv=PYTHONDONTWRITEBYTECODE=1 -- "$d/.venv/bin/python" "$root/pocket_fleet_candidate.py" --root "$root" --session "$session" --fleet-preview --strict-voice --azure-preview-origin "https://$h"
+systemd-run --quiet --unit="$solver" -p User=azureuser -p NoNewPrivileges=yes -p RuntimeMaxSec=900 --setenv=PYTHONDONTWRITEBYTECODE=1 --setenv="VTX_VOICE_READER_SHA256=$reader_digest" -- "$d/.venv/bin/python" "$root/pocket_fleet_candidate.py" --root "$root" --session "$session" --fleet-preview --strict-voice --azure-preview-origin "https://$h"
 for i in $(seq 1 90); do
   [ ! -s "$session/voice-host.json" ] || break
   systemctl is-active --quiet "$solver" || { echo "STOP: solver ended before readiness ($solver)"; exit 1; }
