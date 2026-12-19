@@ -2,7 +2,7 @@
 
 **Meridian on an Android phone or tablet. The physics runs remotely; you choose who takes the controls.**
 
-Pick a vehicle and fly it yourself from the cockpit or chase camera. Earlier previews demonstrated voice-guided AI piloting; the stricter voice path described below is not connected end to end yet. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without Steve’s PC running; that’s the physics rate, not the device’s frame rate.
+Pick a vehicle and fly it yourself from the cockpit or chase camera. Earlier previews demonstrated voice-guided AI piloting; the strict voice connection is still local-only. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without a desktop PC running; that’s the physics rate, not the device’s frame rate.
 
 [VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting results](#live-piloting) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
 
@@ -30,10 +30,10 @@ Original captures from 18 December. The tablet could still explore scenery after
 
 Choose [Vercel Sandbox or an Azure VM](docs/HOSTING-AND-MODEL-CONNECTIONS.md) for the solver and protected Mobile viewer. The **OpenAI API is a separate model-provider option**, not a hosting choice or a source of pilot authority. The strict pilot boundary is currently local-only; the human keeps the world view and final authority.
 
-**Verified on 19 December:** Steve flew the Phantom A10-D manually in the Azure phone preview. The live HUD showed 2,345.77 m clearance and 34.86 m/s ground speed over Meridian. That was a manual flight, not a strict voice-pilot pass. The earlier tests below used a different pilot connection.
+**Verified on 19 December:** A manually flown Phantom A10-D reached central Meridian in the Azure phone preview. The live HUD showed 2,345.77 m clearance and 34.86 m/s ground speed over Meridian. The earlier AI flights used a different pilot connection.
 
-- **Phantom A10-D:** An earlier AI pilot took off, climbed and banked while Steve watched the live phone view and called manoeuvres. A later parked check separately verified canard movement at zero thrust.
-- **Ricochet RC-01 with Hydrofoil Skis:** Steve watched the tablet and guided the AI pilot by voice through Lantern Marina. The simulator confirmed the handover, rudder movement, forward thrust and reverse. The hosting window expired before the full-throttle open-water test. The moored Ricochet image below is from a separate inspection, not a still from that run.
+- **Phantom A10-D:** An earlier AI pilot took off, climbed and banked while the operator watched the live phone view and called manoeuvres.
+- **Ricochet RC-01 with Hydrofoil Skis:** The operator watched the tablet and guided the AI pilot by voice through Lantern Marina. The simulator confirmed the handover, rudder movement, forward thrust and reverse. The hosting window expired before the full-throttle open-water test. The moored Ricochet image below is from a separate inspection, not a still from that run.
 
 ### Phantom A10-D: original phone flight captures
 
@@ -53,7 +53,7 @@ Each pair labels what the mobile capture shows and identifies its native Windows
 <table>
 <tr><th>Phantom A10-D · Mobile</th><th>Phantom A10-D · PC</th></tr>
 <tr><td><a href="docs/media/phantom-mobile.png"><img src="docs/media/phantom-mobile.png" width="480" alt="Phantom A10-D, mobile simulator view"></a></td><td><a href="docs/media/phantom-pc.png"><img src="docs/media/phantom-pc.png" width="480" alt="Phantom A10-D, native Windows reference"></a></td></tr>
-<tr><td colspan="2">Live phone view of Reggie’s bank by the runway; native R10 capture of Steve flying over central Meridian.</td></tr>
+<tr><td colspan="2">Live phone view of a bank by the runway; native R10 capture over central Meridian.</td></tr>
 </table>
 
 <table>
@@ -103,4 +103,4 @@ On older tablets, dense city scenes and pinch zoom still need tuning. The specta
 
 ## License
 
-VTX Meridian Mobile and its original project materials are proprietary. Copyright © 2026 Steven Dark. All rights reserved. Third-party components remain under their respective licences. [Project license](LICENSE)
+VTX Meridian Mobile and its original project materials are proprietary. All rights reserved. See the linked license for copyright details. Third-party components remain under their respective licences. [Project license](LICENSE)
