@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in fleet adapter candidate. Reuses the native Meridian sessions; private test only."""
+"""Run the existing Meridian fleet viewer or the separate headless Phantom pilot service."""
 import argparse
 from contextlib import asynccontextmanager, AsyncExitStack
 import json
@@ -16,7 +16,9 @@ def run():
     p.add_argument("--port",type=int,default=18772)
     p.add_argument("--sandbox-origin", help="Exact HTTPS origin for an explicitly provisioned sandbox")
     p.add_argument("--serve-mcp",action="store_true",help="Enable authenticated Streamable HTTP MCP")
-    p.add_argument("--fleet-preview",action="store_true",required=True,help="Explicitly enable native Meridian fleet adapters for test")
+    mode=p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--fleet-preview",action="store_true",help="Run the existing Mobile fleet viewer")
+    mode.add_argument("--pilot-only",action="store_true",help="Run the pinned headless Phantom service")
     a=p.parse_args()
     host = "127.0.0.1"
     allowed_hosts = ["localhost", "127.0.0.1"]
@@ -31,7 +33,10 @@ def run():
     session=a.session.resolve()
     if session.exists() or session.is_relative_to(root):
         p.error("Session must be a new directory outside the checkout")
-    if not (root/"public"/"pocket.css").is_file():
+    if a.pilot_only:
+        if not (root/"pilot-only-r10.json").is_file():
+            p.error("Stage the pinned Pilot Only package first")
+    elif not (root/"public"/"pocket.css").is_file():
         p.error("Stage the Pocket public tree first")
     session.mkdir()
     os.environ.pop("VERCEL",None)
@@ -58,16 +63,17 @@ def run():
     meridian_freight.install_departures(srv,root)
     # Mirror the order in the verified native Meridian launcher. The pilot
     # authority layer discovers the native families when it is installed.
-    import harpie_mission, boat_mission, meridian_vehicles
     srv.parked_positions = session/"positions"
-    harpie_mission.install(srv)
-    boat_mission.install(srv)
-    meridian_vehicles.install(srv, root/"native"/"runtime")
-    from nevaldi_hover_presentation import install as install_hover_display
-    install_hover_display(meridian_vehicles)
+    if a.fleet_preview:
+        import harpie_mission, boat_mission, meridian_vehicles
+        harpie_mission.install(srv)
+        boat_mission.install(srv)
+        meridian_vehicles.install(srv, root/"native"/"runtime")
+        from nevaldi_hover_presentation import install as install_hover_display
+        install_hover_display(meridian_vehicles)
+        if not all(hasattr(srv, name) for name in ("harpie_session", "native_helm", "meridian_session")):
+            raise RuntimeError("Incomplete Meridian fleet adapter installation")
     mission_authority.install(srv, session)
-    if not all(hasattr(srv, name) for name in ("harpie_session", "native_helm", "meridian_session")):
-        raise RuntimeError("Incomplete Meridian fleet adapter installation")
     # Apply the native pilot request implementation only to its own bearer.
     # The browser uses the stock cockpit auth/cookie and origin checks.
     status=next(r.endpoint for r in srv.app.routes if getattr(r,"path",None)=="/api/pilot/status")
@@ -76,7 +82,30 @@ def run():
     @srv.app.middleware("http")
     async def pocket_scope(req, proceed):
         if boundary.authorized(req,pilot):
-            return await boundary.dispatch(req,proceed)
+            response = await boundary.dispatch(req,proceed)
+            if a.pilot_only and response.status_code == 200:
+                payload = json.loads(response.body)
+                # No route context is part of the headless pilot contract.
+                payload.pop("mission", None)
+                payload.pop("objective", None)
+                return JSONResponse(payload, headers={"Cache-Control":"no-store"})
+            return response
+        if a.pilot_only:
+            operator_routes = {("GET","/api/pilot/status"), ("POST","/api/mission"),
+                               ("POST","/api/operator"), ("POST","/api/stop")}
+            if ((req.method,req.url.path) not in operator_routes or
+                    not boundary.authorized(req,cockpit)):
+                return JSONResponse({"detail":"Not available in Pilot Only mode"},status_code=403)
+            if req.url.path == "/api/mission":
+                try:
+                    body = await req.json()
+                except ValueError:
+                    return JSONResponse({"detail":"Invalid mission"},status_code=400)
+                if (not isinstance(body,dict) or body.get("airframe_variant") != "phantom-a10d"
+                        or body.get("environment") != meridian_grade.ENVIRONMENT
+                        or body.get("engineering_recording",False) is not False):
+                    return JSONResponse({"detail":"Pilot Only requires position-only A10-D on pinned Meridian"},status_code=403)
+            return await proceed(req)
         if req.url.path in {"/api/pilot/handover","/api/pilot/openai-decision","/api/native/permissions","/api/native/diagnostics"}:
             return JSONResponse({"detail":"Not available for this role"},status_code=403)
         if req.url.path=="/api/action" and req.method=="POST":
@@ -117,7 +146,16 @@ def run():
             finally:
                 ready.unlink(missing_ok=True)
     srv.app.router.lifespan_context=lifespan
-    uvicorn.run(wrap(srv.app) if wrap else srv.app,host=host,port=a.port,access_log=False,proxy_headers=False)
+    app = wrap(srv.app) if wrap else srv.app
+    if a.pilot_only:
+        inner = app
+        async def headless(scope,receive,send):
+            if scope["type"] == "websocket":
+                await send({"type":"websocket.close","code":1008})
+                return
+            await inner(scope,receive,send)
+        app = headless
+    uvicorn.run(app,host=host,port=a.port,access_log=False,proxy_headers=False)
 
 if __name__=="__mp_main__":
     # Ricochet's spawned harbour worker must recreate the release's registry.
