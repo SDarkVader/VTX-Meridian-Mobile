@@ -8,3 +8,11 @@ The model receives only **its own aircraft’s instruments and the operator’s 
 For the first live test, start with a **parked Phantom**. Verify that the model reads fresh instruments but cannot act in manual. Then explicitly offer it the seat, speak one neutral yaw command, and verify that **nothing is sent before owner approval**. Confirm the solver’s readback, then take manual control and verify that an unapproved proposal can no longer apply. No takeoff, scripts, or world access in this first test.
 
 See the [strict voice setup](../docs/STRICT-VOICE-PILOT.md) and the [automated regression](test_voice_pilot_boundary.py).
+
+## Azure phone handover check
+
+- Start in Manual and leave the aircraft parked. The third button in the second row shares instruments without arming the seat.
+- A stale or missing voice read must not permit Give AI control. Check that a fresh read enables it without any control input.
+- With the link fresh, use Give AI control. Verify server authority, no control writes on handover, and no write until approving an exact proposal.
+- Disconnect the voice host. Take back control must still return to Manual, pause the sim, and invalidate an outstanding proposal.
+- Reject incorrect Host/Origin, voice-host attempts to claim a seat or approve, and world/legacy paths.

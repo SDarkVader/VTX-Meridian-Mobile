@@ -7,11 +7,13 @@ import math
 import secrets
 import time
 
+from fastapi import Request
 from fastapi.responses import JSONResponse
 
 PREFIX = "/api/voice-seat"
-HOST_PATHS = {PREFIX + "/turn", PREFIX + "/proposal"}
-OWNER_PATHS = {PREFIX + "/arm", PREFIX + "/approve", PREFIX + "/disarm"}
+HOST_PATHS = {PREFIX + "/instruments", PREFIX + "/turn", PREFIX + "/proposal"}
+OWNER_PATHS = {PREFIX + "/observe-grant", PREFIX + "/arm", PREFIX + "/approve", PREFIX + "/disarm",
+               PREFIX + "/ui-status", PREFIX + "/toggle"}
 CONTROL_LIMITS = {"collective": (0.0, 1.0), "pitch": (-1.0, 1.0),
                   "roll": (-1.0, 1.0), "yaw": (-1.0, 1.0)}
 SCALARS = ("t_s", "airspeed_m_s", "radar_altimeter_m", "generator_kw", "buffer_kw",
@@ -25,6 +27,8 @@ LAMPS = {"IMPACT", "POWER_LIMITED", "FUEL_EXHAUSTED", "HARD_LANDING",
 MODES = {"off", "rate_damping", "attitude", "attitude_vs"}
 BODY_LIMIT = 4096
 TTL = 12.0
+READ_TTL = 90.0
+LINK_TTL = 15.0
 
 
 class Refused(Exception):
@@ -101,13 +105,16 @@ class Turn:
 
 
 class VoiceBoundary:
-    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic):
+    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None):
         if not owner_token or not voice_host_token or owner_token == voice_host_token:
             raise ValueError("Separate owner and voice host credentials are required")
         self.backend, self.clock = backend, clock
         self.owner_auth = b"Bearer " + owner_token.encode("ascii")
         self.host_auth = b"Bearer " + voice_host_token.encode("ascii")
-        self.seat = self.turn = None
+        self.origin = public_origin.encode("ascii") if public_origin else None
+        self.public_host = self.origin.removeprefix(b"https://") if self.origin else None
+        self.browser_authorized = browser_authorized
+        self.read_grant = self.last_read = self.seat = self.turn = None
         self.lock = asyncio.Lock()
 
     def bound(self):
@@ -132,13 +139,104 @@ class VoiceBoundary:
         self.usable(turn)
         return turn
 
+    def observation_binding(self):
+        state = self.backend.state()
+        if not (state["active"] is True and state["phantom"] is True and
+                state["authority"] == "manual" and state["owner"] is None and state["pending"] is None):
+            raise Refused()
+        return (state["run_id"], state["epoch"], state["clock_epoch"])
+
+    def linked(self, state):
+        return bool(self.last_read and self.last_read[0] == state["run_id"] and
+                    self.last_read[1] == state["epoch"] and self.last_read[2] == state["clock_epoch"] and
+                    self.clock() - self.last_read[3] < LINK_TTL)
+
+    def ui_status(self):
+        valid, seat, _, state = self.bound()
+        active = state["active"] is True and state["phantom"] is True
+        proposal = self.turn
+        pending = None
+        if proposal and proposal.controls is not None:
+            try:
+                self.usable(proposal)
+            except Refused:
+                pass
+            else:
+                pending = {"approval_ticket": proposal.id, "controls": dict(proposal.controls)}
+        return {"active": active, "authority": state["authority"], "paused": state["paused"],
+                "run_id": state["run_id"], "epoch": state["epoch"], "linked": active and self.linked(state),
+                "reading": bool(self.read_grant and self.clock() < self.read_grant[1]),
+                "ai_armed": valid and bool(self.seat) and seat == self.seat, "proposal": pending}
+
+    async def toggle(self, body):
+        if set(body) != {"run_id", "epoch", "authority"} or type(body.get("epoch")) is not int:
+            raise Refused()
+        valid, seat, _, state = self.bound()
+        run, epoch, owner = seat
+        if not state["active"] or not state["phantom"] or (body["run_id"], body["epoch"]) != (run, epoch):
+            raise Refused()
+        if body["authority"] == "manual" and valid and seat == self.seat:
+            self.turn = self.read_grant = self.last_read = self.seat = None
+            await self.backend.manual(run)
+            return self.ui_status()
+        if not (body["authority"] == "colin" and state["authority"] == "manual" and
+                owner is None and state["pending"] is None and self.linked(state)):
+            raise Refused()
+        was_paused = state["paused"]
+        self.turn = self.read_grant = self.last_read = self.seat = None
+        name = "meridian-voice-" + secrets.token_hex(12)
+        await self.backend.prepare(run)  # Stock operator admission, paused before assigning the seat.
+        valid, intermediate, _, state = self.bound()
+        # Stock manual-to-Colin admission advances the epoch for position
+        # sessions but can retain it when no previous pilot owns the seat.
+        if (not valid or intermediate[0] != run or intermediate[1] not in (epoch, epoch + 1)
+                or intermediate[2] is not None or state["paused"] is not True or state["pending"] is not None):
+            if valid and intermediate[0] == run and intermediate[2] is None:
+                await self.backend.manual(run)
+            raise Refused()
+        try:
+            await self.backend.arm(run, intermediate[1], name)
+            valid, current, _, state = self.bound()
+            if not valid or current != (run, intermediate[1] + 1, name) or state["paused"] is not True:
+                raise Refused()
+            self.seat = current
+            if not was_paused:
+                await self.backend.resume(run)
+        except Exception:
+            self.seat = None
+            _, current, _, _ = self.bound()
+            if current[0] == run and current[2] in (None, name):
+                await self.backend.manual(run)
+            raise
+        return self.ui_status()
+
     async def call(self, path, body):
         async with self.lock:
+            if path == PREFIX + "/ui-status":
+                if body:
+                    raise Refused()
+                return self.ui_status()
+            if path == PREFIX + "/toggle":
+                return await self.toggle(body)
+            if path == PREFIX + "/observe-grant":
+                # An explicit owner grant for instruments, not for the pilot seat.
+                if body:
+                    raise Refused()
+                self.read_grant = (self.observation_binding(), self.clock() + READ_TTL)
+                return {"instruments_only": True, "expires_in_s": READ_TTL}
+            if path == PREFIX + "/instruments":
+                grant = self.read_grant
+                if body or not grant or self.clock() >= grant[1] or self.observation_binding() != grant[0]:
+                    raise Refused()
+                instruments = project(self.backend.observe())
+                _, _, _, state = self.bound()
+                self.last_read = (state["run_id"], state["epoch"], state["clock_epoch"], self.clock())
+                return {"instruments": instruments}
             if path == PREFIX + "/arm":
                 valid, seat, _, state = self.bound()
                 if body or not valid or state["paused"] is not True or seat[2] is not None or state["pending"] is not None:
                     raise Refused()
-                self.turn = self.seat = None
+                self.read_grant = self.turn = self.seat = None
                 name = "meridian-voice-" + secrets.token_hex(12)
                 await self.backend.arm(seat[0], seat[1], name)
                 valid, current, _, state = self.bound()
@@ -150,6 +248,7 @@ class VoiceBoundary:
                 if body:
                     raise Refused()
                 seat, self.seat, self.turn = self.seat, None, None
+                self.read_grant = self.last_read = None
                 if seat and self.bound()[1] == seat:
                     await self.backend.manual(seat[0])
                 return {"armed": False}
@@ -196,6 +295,14 @@ class VoiceBoundary:
             host = any(hmac.compare_digest(v, self.host_auth) for v in headers)
             owner = len(headers) == 1 and hmac.compare_digest(headers[0], self.owner_auth)
             path = scope.get("path", "")
+            # Cookie authentication is only for the HTTPS owner UI, with an exact
+            # same-origin POST and the stock HttpOnly browser credential. No
+            # bearer (including the voice host) can inherit cookie privileges.
+            if (not headers and path in OWNER_PATHS and scope["type"] == "http" and
+                    self.origin is not None and self.browser_authorized is not None and
+                    [v for k,v in scope["headers"] if k.lower()==b"origin"] == [self.origin]):
+                req = Request(scope)
+                owner = self.browser_authorized(req.headers, req.cookies) is True
             normalized = path.rstrip("/")
             # Legacy pilot routes are not mounted as alternatives in a strict session.
             legacy = (normalized.startswith("/api/pilot/") or normalized in {"/api/pilot", "/api/objective", "/mcp"}
@@ -209,6 +316,13 @@ class VoiceBoundary:
                 authorized = (scope.get("method") == "POST" and not scope.get("query_string") and
                               ((host and len(headers) == 1 and path in HOST_PATHS) or
                                (owner and path in OWNER_PATHS)))
+                if self.public_host is not None:
+                    # This wrapper sits in front of FastAPI's host middleware.
+                    # Verify the proxy's original Host here; never trust forwarded headers.
+                    hosts = [v for k, v in scope["headers"] if k.lower() == b"host"]
+                    origins = [v for k, v in scope["headers"] if k.lower() == b"origin"]
+                    authorized = (authorized and hosts == [self.public_host] and
+                                  (not origins or origins == [self.origin]))
                 if not authorized:
                     return await response(scope, receive, send, {"error": "Outside voice pilot boundary"}, 403)
                 try:
@@ -246,6 +360,12 @@ class MeridianAdapter:
 
     async def arm(self, run, epoch, name):
         await self.srv.pilot_handover({"run_id": run, "expected_epoch": epoch, "pilot_id": name})
+
+    async def prepare(self, run):
+        await self.srv.operator({"run_id": run, "authority": "colin", "paused": True})
+
+    async def resume(self, run):
+        await self.srv.operator({"run_id": run, "paused": False})
 
     async def manual(self, run):
         await self.srv.operator({"run_id": run, "authority": "manual", "paused": True})

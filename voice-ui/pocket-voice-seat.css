@@ -1,0 +1,7 @@
+body.pocket-mobile-watch #pocket-phantom-one-tap[data-voice-controls="1"] {grid-template-columns:repeat(12,minmax(0,1fr))}
+body.pocket-mobile-watch #pocket-phantom-one-tap[data-voice-controls="1"] > button {grid-column:span 3}
+body.pocket-mobile-watch #pocket-phantom-one-tap[data-voice-controls="1"] > button:nth-child(n+5) {grid-column:span 4}
+#pocket-voice-seat[hidden],#pocket-voice-approval[hidden],.pocket-voice-feedback[hidden]{display:none!important}
+#pocket-voice-seat:disabled{opacity:.65}
+#pocket-voice-approval:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:.5em;order:1}
+.pocket-voice-feedback{order:1;font-size:.75rem}

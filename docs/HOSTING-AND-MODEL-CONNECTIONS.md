@@ -38,11 +38,12 @@ origins and credentials out of checked-in configuration.
 
 ## Strict voice and the OpenAI API
 
-The [strict voice boundary](STRICT-VOICE-PILOT.md) is a separate **local
-loopback test profile**. Its transport is not the older optional MCP bridge
-and it does not expose the old pilot macros. The strict profile cannot be
-started with either public preview flag or with `--serve-mcp`. The existing
-native OpenAI API implementation is not removed or edited by this repository.
+The [strict voice boundary](STRICT-VOICE-PILOT.md) uses a loopback solver,
+optionally behind the exact Azure HTTPS proxy. Its transport is not the
+older optional MCP bridge and it does not expose the old pilot macros.
+Strict mode rejects `--serve-mcp` and the public Vercel Sandbox flag.
+The Vercel viewer remains a separate hosting option. The existing native
+OpenAI API implementation is not removed or edited by this repository.
 
 For an OpenAI API connection to the **strict** path, keep the OpenAI client
 in the trusted voice host. Create a new Responses request for each voice

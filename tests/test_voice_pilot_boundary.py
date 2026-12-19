@@ -38,6 +38,15 @@ class FakeBackend:
         assert (run, epoch) == (self.live["run_id"], self.live["epoch"])
         self.live.update(owner=name, epoch=epoch+1)
 
+    async def prepare(self,run):
+        assert run==self.live["run_id"]
+        self.live.update(authority="colin",paused=True,epoch=self.live["epoch"]+1)
+        self.live["clock_epoch"]+=1
+
+    async def resume(self,run):
+        assert run==self.live["run_id"]
+        self.live.update(paused=False,clock_epoch=self.live["clock_epoch"]+1)
+
     async def manual(self, run):
         assert self.live["run_id"] == run
         self.live.update(authority="manual", owner=None, paused=True, epoch=self.live["epoch"]+1)
@@ -165,6 +174,74 @@ class Wire(unittest.IsolatedAsyncioTestCase):
         self.now += 12
         self.assertEqual((await self.post("approve", {"approval_ticket": p["approval_ticket"], "controls": p["proposal"]}, OWNER)).status_code, 409)
         self.assertEqual(self.backend.actions, [])
+
+    async def test_owner_can_grant_only_instruments_in_manual(self):
+        self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        self.assertEqual((await self.post("observe-grant", {})).status_code, 403)
+        self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 200)
+        info = await self.post("instruments", {})
+        self.assertEqual(info.status_code, 200)
+        self.assertEqual(set(info.json()), {"instruments"})
+        self.assertEqual(info.json()["instruments"]["t_s"], 3.2)
+        self.assertNotIn("gnss_xy_m", info.json()["instruments"])
+        self.assertEqual((await self.post("turn", {"voice_transcript": "Centre yaw."})).status_code, 409)
+        self.now += 90.
+        self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 200)
+        self.backend.live["run_id"] = "different-run"
+        self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        self.assertEqual(self.backend.actions, [])
+
+    async def test_azure_uses_direct_host_and_exact_origin(self):
+        origin = "https://pilot-test.ukwest.cloudapp.azure.com"
+        async def inner(*_):
+            self.fail("boundary request escaped into the cockpit")
+        wrapper = VoiceBoundary(self.backend, "cockpit-test", "voice-host-test", public_origin=origin).wrap(inner)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=wrapper), base_url=origin) as azure:
+            path = "/api/voice-seat/observe-grant"
+            for headers in ({"Host":"wrong.ukwest.cloudapp.azure.com","X-Forwarded-Host":origin[8:]},
+                            {"Origin":"https://wrong.ukwest.cloudapp.azure.com"},
+                            {"Origin":"null"}):
+                self.assertEqual((await azure.post(path,json={},headers={**OWNER,**headers})).status_code,403)
+            self.assertEqual((await azure.post(path,json={},headers={**OWNER,"Origin":origin})).status_code,200)
+            self.assertEqual((await azure.post("/api/voice-seat/instruments",json={},headers=HOST)).status_code,200)
+            self.assertEqual((await azure.get("/api/world",headers=HOST)).status_code,403)
+            self.assertEqual((await azure.post("/api/voice-seat/arm",json={},headers=HOST)).status_code,403)
+
+    async def test_third_button_takes_real_authority_and_takeback_needs_no_link(self):
+        self.backend.live["paused"]=False
+        offer={"run_id":"private-run","epoch":1,"authority":"colin"}
+        self.assertEqual((await self.post("toggle",offer,OWNER)).status_code,409)
+        self.assertEqual((await self.post("observe-grant",{},OWNER)).status_code,200)
+        self.assertEqual((await self.post("instruments",{},HOST)).status_code,200)
+        self.assertEqual((await self.post("toggle",offer,HOST)).status_code,403)
+        granted=await self.post("toggle",offer,OWNER)
+        self.assertEqual(granted.status_code,200,granted.text)
+        self.assertTrue(granted.json()["ai_armed"])
+        self.assertFalse(granted.json()["paused"],"Originally running sim resumes only after seat assigned")
+        self.assertEqual(self.backend.actions,[])
+        p=await self.propose()
+        self.now+=30
+        back={"run_id":"private-run","epoch":granted.json()["epoch"],"authority":"manual"}
+        taken=await self.post("toggle",back,OWNER)
+        self.assertEqual(taken.status_code,200,taken.text)
+        self.assertEqual(taken.json()["authority"],"manual")
+        self.assertTrue(taken.json()["paused"])
+        self.assertEqual((await self.post("approve",{"approval_ticket":p["approval_ticket"],"controls":p["proposal"]},OWNER)).status_code,409)
+        self.assertFalse(self.backend.actions)
+
+    async def test_browser_cookie_requires_exact_azure_origin_and_no_bearer(self):
+        origin="https://pilot-test.ukwest.cloudapp.azure.com"
+        async def inner(*_):
+            self.fail("boundary request escaped into the cockpit")
+        wrap=VoiceBoundary(self.backend,"cockpit-test","voice-host-test",public_origin=origin,
+                           browser_authorized=lambda h,c:c.get("vtx_session")=="own").wrap(inner)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=wrap),base_url=origin) as c:
+            path="/api/voice-seat/observe-grant"
+            cookie={"Cookie":"vtx_session=own"}
+            self.assertEqual((await c.post(path,json={},headers=cookie)).status_code,403)
+            self.assertEqual((await c.post(path,json={},headers={**cookie,"Origin":origin})).status_code,200)
+            self.assertEqual((await c.post(path,json={},headers={**cookie,"Origin":origin,**HOST})).status_code,403)
 
     async def test_manual_on_start_and_explicit_disarm_revokes(self):
         self.assertEqual((await self.post("arm", {}, OWNER)).status_code, 409)

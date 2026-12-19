@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+globalThis.location={href:'http://127.0.0.1/'};
+const {seatUi}=await import('../voice-ui/pocket-voice-seat.mjs');
+assert.ok(seatUi({active:false}).hidden);
+assert.equal(seatUi({active:true,authority:'manual'}).path,'observe-grant');
+assert.ok(seatUi({active:true,authority:'manual',reading:true,linked:false}).disabled);
+assert.deepEqual(seatUi({active:true,authority:'manual',linked:true}),{label:'Give AI control',path:'toggle',authority:'colin',disabled:false});
+assert.deepEqual(seatUi({active:true,authority:'colin',ai_armed:true,linked:false}),{label:'Take back control',path:'toggle',authority:'manual',disabled:false});
+assert.ok(seatUi({active:true,authority:'colin',ai_armed:false}).disabled);
+console.log('PASS: seat control labels follow server state; takeback works without the voice link');
