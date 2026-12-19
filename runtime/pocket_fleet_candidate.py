@@ -4,17 +4,41 @@ import argparse
 from contextlib import asynccontextmanager, AsyncExitStack
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import sys
 from urllib.parse import urlsplit
+
+def preview_network(sandbox_origin=None, azure_origin=None):
+    """Check exact, separate provider origins without changing solver or model selection."""
+    local_hosts = ["localhost", "127.0.0.1"]
+    if sandbox_origin is not None and azure_origin is not None:
+        raise ValueError("Select only one preview host")
+    origin = sandbox_origin if sandbox_origin is not None else azure_origin
+    if origin is None:
+        return "127.0.0.1", local_hosts, None
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    domain = (rf"(?:{label}\.)+vercel\.run" if sandbox_origin is not None
+              else rf"{label}\.{label}\.cloudapp\.azure\.com")
+    if not re.fullmatch(rf"https://{domain}/?", origin):
+        provider = "Vercel Sandbox" if sandbox_origin is not None else "Azure VM"
+        raise ValueError("Use the exact HTTPS origin for the "+provider+" preview")
+    origin = origin.removesuffix("/")
+    # Azure TLS is terminated by an owner-controlled reverse proxy; the solver
+    # is not a public listener. The explicitly provisioned Sandbox binds its own host.
+    bind = "0.0.0.0" if sandbox_origin is not None else "127.0.0.1"
+    return bind, [urlsplit(origin).hostname, *local_hosts], origin
+
 
 def run():
     p=argparse.ArgumentParser()
     p.add_argument("--root",type=Path,required=True,help="Disposable VTX checkout with Pocket public tree")
     p.add_argument("--session",type=Path,required=True,help="Fresh dedicated data directory")
     p.add_argument("--port",type=int,default=18772)
-    p.add_argument("--sandbox-origin", help="Exact HTTPS origin for an explicitly provisioned sandbox")
+    hosting = p.add_mutually_exclusive_group()
+    hosting.add_argument("--sandbox-origin", help="Exact HTTPS origin for an explicitly provisioned Vercel Sandbox")
+    hosting.add_argument("--azure-preview-origin", help="Exact HTTPS Azure preview origin behind a local TLS reverse proxy")
     p.add_argument("--serve-mcp",action="store_true",help="Enable authenticated Streamable HTTP MCP")
     p.add_argument("--strict-voice", action="store_true",
                    help="Loopback-only Mobile session: strict owner-approved voice boundary and no legacy pilot bridge")
@@ -22,17 +46,12 @@ def run():
     mode.add_argument("--fleet-preview",action="store_true",help="Run the existing Mobile fleet viewer")
     mode.add_argument("--pilot-only",action="store_true",help="Run the pinned headless Phantom service")
     a=p.parse_args()
-    if a.strict_voice and (not a.fleet_preview or a.serve_mcp or a.sandbox_origin):
-        p.error("Strict voice requires local --fleet-preview with no MCP or sandbox origin")
-    host = "127.0.0.1"
-    allowed_hosts = ["localhost", "127.0.0.1"]
-    if a.sandbox_origin:
-        u = urlsplit(a.sandbox_origin)
-        if (u.scheme != "https" or not u.hostname or not u.hostname.endswith(".vercel.run")
-                or u.netloc != u.hostname or u.path not in ("", "/") or u.query or u.fragment):
-            p.error("Use the exact HTTPS hostname allocated by Vercel Sandbox")
-        host = "0.0.0.0"
-        allowed_hosts = [u.hostname, "127.0.0.1", "localhost"]
+    if a.strict_voice and (not a.fleet_preview or a.serve_mcp or a.sandbox_origin or a.azure_preview_origin):
+        p.error("Strict voice requires local --fleet-preview with no MCP or public preview origin")
+    try:
+        host, allowed_hosts, preview_origin = preview_network(a.sandbox_origin, a.azure_preview_origin)
+    except ValueError as error:
+        p.error(str(error))
     root=a.root.resolve(strict=True)
     session=a.session.resolve()
     if session.exists() or session.is_relative_to(root):
@@ -129,7 +148,7 @@ def run():
     if a.serve_mcp:
         from pocket_http_mcp import bind
         bridge_token=secrets.token_hex(32)
-        manager,wrap=bind(root,a.port,pilot,bridge_token,a.sandbox_origin)
+        manager,wrap=bind(root,a.port,pilot,bridge_token,preview_origin)
     @asynccontextmanager
     async def lifespan(app):
         lab=srv.get_lab()
