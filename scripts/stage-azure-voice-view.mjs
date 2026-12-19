@@ -20,6 +20,8 @@ try{
   const cockpit=join(candidate,'phantom-controls.js');
   const controls=await readFile(cockpit,'utf8');
   const anchors=[
+    ["const cmd={schema:'phantom-fbw-1',engine:1,collective:0", "const cmd={schema:'phantom-fbw-1',engine:pocket?0:1,collective:0"],
+    ["['engine',0,1,0.05,1]", "['engine',0,1,0.05,0]"],
     ['    const s=el.querySelector(\'#ph-sliders\');', `    const s=el.querySelector('#ph-sliders');
     if(pocket){
       const switchButton=document.createElement('button');
@@ -62,8 +64,10 @@ try{
   }`;
   const frame=' if(!drawDue(now))return;';
   if(js.split(frame).length!==2)throw Error('Expected one pinned frame gate');
-  const smoothed=js.replace(old,camera).replace(frame,frame+"\n if(cameraMode!=='chase')chaseSample.at=null;");
-  await writeFile(app,"import {chaseFollowFraction} from '/pocket-chase-camera.mjs';\nconst chaseSample={at:null,run:null,world:null};\n"+smoothed);
+  const mission="  request.phantom={start_configuration:$('phantom-start').value};";
+  if(js.split(mission).length!==2)throw Error('Expected one pinned owner start request');
+  const smoothed=js.replace(mission,mission+String.fromCharCode(10)+"  coldManualStart(request);").replace(old,camera).replace(frame,frame+"\n if(cameraMode!=='chase')chaseSample.at=null;");
+  await writeFile(app,"import {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {chaseFollowFraction} from '/pocket-chase-camera.mjs';\nconst chaseSample={at:null,run:null,world:null};\n"+smoothed);
   await writeFile(page,html.replace('</head>','<link rel="stylesheet" href="/pocket-voice-seat.css"><script type="module" src="/pocket-voice-seat.mjs"></script></head>'));
   await rename(candidate,output);
 }finally{
