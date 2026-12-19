@@ -28,6 +28,9 @@ See the [shared cockpit rules](MOBILE-COCKPIT-DEFAULTS.md), [Nevaldi stopping an
 
 ## Run it locally
 
+For the approved Azure phone cockpit, use the [pinned R10 viewer release](../releases/mobile-cockpit-r10/README.md). The two commands below build the baseline viewer, not the approved Azure candidate.
+
+
 Use Python 3 and a current Node.js release. Start with a clean, disposable checkout of [VTX flight-sim at 21a5d683](https://github.com/SDarkVader/-vtx-flight-sim/tree/21a5d683df6851835d1ffb3f19b076997356b563) and its normal dependencies and assets. No asset bundle, Windows installer, keys or flight logs are included here.
 
 ```sh
