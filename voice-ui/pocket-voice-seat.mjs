@@ -18,6 +18,13 @@ export function seatUi(s){
     ?{label:'Waiting for AI',disabled:true}
     :{label:'Share instruments',path:'observe-grant',disabled:false};
 }
+export function placeEngineSlot(row,engine){
+  if(!row||!engine)return false;
+  if(engine.parentElement===row)return row.children.length===8&&row.lastElementChild===engine;
+  if(row.children.length!==7)return false;
+  row.append(engine);
+  return true;
+}
 function mount(){
   const row=document.getElementById('pocket-phantom-one-tap');
   if(!row||!enabled)return;
@@ -37,6 +44,7 @@ function mount(){
   }
   const view=seatUi(status);
   row.dataset.voiceControls=view.hidden?'0':'1';
+  row.dataset.voiceEngine=placeEngineSlot(row,document.getElementById('ph-pocket-engine-switch'))?'1':'0';
   button.hidden=!!view.hidden;
   button.disabled=busy||!!view.disabled;
   button.textContent=view.label??'AI pilot';
