@@ -2,9 +2,9 @@
 
 **Meridian on an Android phone or tablet. The physics runs remotely; you choose who takes the controls.**
 
-Pick a vehicle, watch from the cockpit or chase camera, and guide an AI pilot by voice or take the controls yourself. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without Steve’s PC running; that’s the physics rate, not the device’s frame rate.
+Pick a vehicle and fly it yourself from the cockpit or chase camera. Earlier previews demonstrated voice-guided AI piloting; the stricter voice path described below is not connected end to end yet. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without Steve’s PC running; that’s the physics rate, not the device’s frame rate.
 
-[VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting results](#live-piloting) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
+[VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting results](#live-piloting) · [Strict AI pilot test](#strict-ai-pilot-first-test) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
 
 ## Android tablet: what Meridian looks like now
 
@@ -28,10 +28,23 @@ Original captures from 18 December. The tablet could still explore scenery after
 
 ## Live piloting
 
-Choose [Vercel Sandbox or Azure for hosting](docs/HOSTING-AND-MODEL-CONNECTIONS.md). The OpenAI API is a separate model-provider connection. The [strict voice pilot](docs/STRICT-VOICE-PILOT.md) is currently a local test profile.
+Choose [Vercel Sandbox or an Azure VM](docs/HOSTING-AND-MODEL-CONNECTIONS.md) for the solver and protected Mobile viewer. The **OpenAI API is a separate model-provider option**, not a hosting choice or a source of pilot authority. The strict pilot boundary is currently an isolated, loopback-only test profile.
+
+**Verified on 19 December:** Steve flew the Phantom A10-D manually in the Azure phone preview. The live HUD showed 2,345.77 m clearance and 34.86 m/s ground speed over Meridian. That was a manual flight, not a strict voice-pilot pass. The earlier tests below used a different pilot connection.
 
 - **Phantom A10-D:** An earlier AI pilot took off, climbed and banked while Steve watched the live phone view and called manoeuvres. A later parked check separately verified canard movement at zero thrust.
 - **Ricochet RC-01 with Hydrofoil Skis:** Steve watched the tablet and guided the AI pilot by voice through Lantern Marina. The simulator confirmed the handover, rudder movement, forward thrust and reverse. The hosting window expired before the full-throttle open-water test. The moored Ricochet image below is from a separate inspection, not a still from that run.
+
+### Strict AI pilot: first test
+
+The model receives only **its own aircraft’s instruments and the operator’s current voice instruction**. No map, world coordinates, other-player state, mission data, scripts, old pilot tools, or credentials. The human keeps the cockpit and the world view. A voice turn can produce one bounded setpoint proposal; only the owner can arm the seat and approve the exact values. The R10 ECU remains responsible for actuator control.
+
+- **Passed locally against R10:** the voice host was denied world and owner routes; exactly one owner-approved yaw-neutral input was accepted; taking manual control cancelled an outstanding proposal and denied subsequent voice turns.
+- **Not yet verified end to end:** microphone capture, OpenAI model response through this boundary, and strict voice flight on an actual phone. Earlier AI flights do not count as passes for this profile.
+
+For the first live test, start with a **parked Phantom**. Verify that the model reads fresh instruments but cannot act in manual. Then explicitly offer it the seat, speak one neutral yaw command, and verify that **nothing is sent before owner approval**. Confirm the solver’s readback, then take manual control and verify that an unapproved proposal can no longer apply. No takeoff, scripts, or world access in this first test.
+
+[Strict voice setup and checks](docs/STRICT-VOICE-PILOT.md) · [Hosting and model connections](docs/HOSTING-AND-MODEL-CONNECTIONS.md)
 
 ### Phantom A10-D: original phone flight captures
 
@@ -87,7 +100,7 @@ Each pair labels what the mobile capture shows and identifies its native Windows
 ## Built for the phone and tablet
 
 - Vehicle, Mission, View and Radio share the compact top bar. Each vehicle has its own instruments.
-- The human keeps the map, scenery and takeover controls. The intended pilot-only session sees its own telemetry and a waypoint only when the operator supplies one.
+- The human keeps the map, scenery and takeover controls. The current strict voice profile does not expose world coordinates or waypoints.
 - Closing the Radio panel is separate from switching playback off. The preview is private and runs one live vehicle at a time.
 
 On older tablets, dense city scenes and pinch zoom still need tuning. The spectator side panels need slimming down, and the native Ricochet helm needs visible Resume and End controls. Nevaldi and Habilis remain inspection-only in this mobile build.
@@ -95,6 +108,7 @@ On older tablets, dense city scenes and pinch zoom still need tuning. The specta
 ## Engineering references
 
 - [Mobile fleet and setup](docs/BUILD-AND-GALLERY.md#fleet) · [Run notes and test checklist](docs/RUN-NOTES-AND-TESTS.md)
+- [ECU-only Mobile viewer](docs/MOBILE-ECU-VIEW.md) · [Strict voice boundary](docs/STRICT-VOICE-PILOT.md)
 - [Android gallery and open checks](docs/ANDROID-TABLET-GALLERY.md) · [Tablet preview checkpoint](docs/checkpoints/2026-12-18-tablet-preview.md)
 - [Pilot Training Catalog · Entry 001](docs/training/001-ricochet-tablet-helm.md) · [Native Windows project](https://github.com/SDarkVader/-vtx-flight-sim)
 
