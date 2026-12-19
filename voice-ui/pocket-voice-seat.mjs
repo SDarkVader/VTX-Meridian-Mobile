@@ -14,6 +14,7 @@ export function seatUi(s){
   if(s.ai_armed)return {label:'Take back control',path:'toggle',authority:'manual',disabled:false};
   if(s.authority!=='manual')return {label:'AI seat unavailable',disabled:true};
   if(s.linked)return {label:'Give AI control',path:'toggle',authority:'colin',disabled:false};
+  if(s.instrument_delivered)return {label:'Instruments shared',disabled:true};
   return s.reading
     ?{label:'Waiting for AI',disabled:true}
     :{label:'Share instruments',path:'observe-grant',disabled:false};
