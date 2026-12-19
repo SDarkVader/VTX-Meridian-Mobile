@@ -16,10 +16,14 @@ def run():
     p.add_argument("--port",type=int,default=18772)
     p.add_argument("--sandbox-origin", help="Exact HTTPS origin for an explicitly provisioned sandbox")
     p.add_argument("--serve-mcp",action="store_true",help="Enable authenticated Streamable HTTP MCP")
+    p.add_argument("--strict-voice", action="store_true",
+                   help="Loopback-only Mobile session: strict owner-approved voice boundary and no legacy pilot bridge")
     mode=p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--fleet-preview",action="store_true",help="Run the existing Mobile fleet viewer")
     mode.add_argument("--pilot-only",action="store_true",help="Run the pinned headless Phantom service")
     a=p.parse_args()
+    if a.strict_voice and (not a.fleet_preview or a.serve_mcp or a.sandbox_origin):
+        p.error("Strict voice requires local --fleet-preview with no MCP or sandbox origin")
     host = "127.0.0.1"
     allowed_hosts = ["localhost", "127.0.0.1"]
     if a.sandbox_origin:
@@ -43,6 +47,9 @@ def run():
     for k in ("OPENAI_API_KEY","VTX_R10_COCKPIT","VTX_R10_DEVELOPER"):
         os.environ.pop(k,None)
     cockpit,pilot,developer=(secrets.token_hex(32) for _ in range(3))
+    voice_host = secrets.token_hex(32) if a.strict_voice else None
+    if a.strict_voice:
+        pilot = None  # No legacy pilot credential in a strict voice session.
     os.environ.update(VTX_DATA_ROOT=str(session), VTX_DEFAULT_ENVIRONMENT="vaderland-33-meridian",
                       VTX_UNIFIED_VADERLAND="1",VTX_ENFORCE_RELEASE="0",
                       VTX_CLOUD_ACCESS_TOKEN=cockpit,MUJOCO_GL="disable",
@@ -141,10 +148,17 @@ def run():
             with os.fdopen(fd,"w",encoding="utf-8") as out:
                 json.dump(dict(port=a.port,world_hash=meridian_grade.PIN,access_token=cockpit,
                                token=pilot,pilot_token=pilot,pilot_scoped=True,mcp_token=bridge_token),out)
+            voice_file = session/"voice-host.json"
             try:
+                if a.strict_voice:
+                    fd=os.open(voice_file,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                    with os.fdopen(fd,"w",encoding="utf-8") as out:
+                        json.dump({"port": a.port, "voice_host_token": voice_host}, out)
                 yield
             finally:
                 ready.unlink(missing_ok=True)
+                if a.strict_voice:
+                    voice_file.unlink(missing_ok=True)
     srv.app.router.lifespan_context=lifespan
     app = wrap(srv.app) if wrap else srv.app
     if a.pilot_only:
@@ -155,6 +169,9 @@ def run():
                 return
             await inner(scope,receive,send)
         app = headless
+    if a.strict_voice:
+        from voice_pilot_boundary import MeridianAdapter, VoiceBoundary
+        app = VoiceBoundary(MeridianAdapter(srv), cockpit, voice_host).wrap(app)
     uvicorn.run(app,host=host,port=a.port,access_log=False,proxy_headers=False)
 
 if __name__=="__mp_main__":
