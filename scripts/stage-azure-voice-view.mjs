@@ -24,6 +24,8 @@ try{
     ["if(pocket)setAdvanced(false);engaged=false;","if(pocket){setAdvanced(false);pocketRangeDrags.clear();pocketRangeReceipts.clear();}engaged=false;"],
     ["        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});","        input.addEventListener('pointerdown',event=>pocketRangeDrags.set(event.pointerId,input));\n        input.addEventListener('lostpointercapture',event=>pocketRangeDrags.delete(event.pointerId));\n        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});"],
     ["      if(engaged&&engagedRun===v.run_id){accepted=response;rejected=false;}}","      if(engaged&&engagedRun===v.run_id){\n        accepted=response;rejected=false;\n        if(pocket&&response?.accepted===true&&Number.isFinite(response.apply_t_s)){\n          const receipt={run:v.run_id,applyAt:response.apply_t_s,until:performance.now()+1500};\n          for(const field of Object.keys(ticket.patch))pocketRangeReceipts.set(field,receipt);\n        }\n      }}"],
+    ["if(!dirty&&!pending)for(const input of el.querySelectorAll('[data-live-field]')){",
+     "for(const input of el.querySelectorAll('[data-live-field]')){\n          // A Roll edit must not hide confirmed power after a switch start.\n          if((dirty||pending)&&(!pocket||input.dataset.liveField!=='engine'||optimisticFields.has('engine')))continue;\n          "],
     ["if(value!=null&&document.activeElement!==input){input.value=value;input.parentElement.querySelector('output').value=Number(value).toFixed(2);}","if(value!=null&&document.activeElement!==input&&!holdPocketRangeReadback(input,v)){input.value=value;input.parentElement.querySelector('output').value=Number(value).toFixed(2);}"],
     ["const cmd={schema:'phantom-fbw-1',engine:1,collective:0", "const cmd={schema:'phantom-fbw-1',engine:pocket?0:1,collective:0"],
     ["['engine',0,1,0.05,1]", "['engine',0,1,0.05,0]"],
@@ -41,7 +43,11 @@ try{
     }`],
     ["      if(t.command){", `      const engineSwitch=el.querySelector('#ph-pocket-engine-switch');
       if(engineSwitch){
-        const state=engineSwitchModel(v,cockpitAvailable(),dirty||pending||accepted?.apply_t_s>v.observation?.t_s);
+        const available=cockpitAvailable();
+        const waiting=dirty||pending||accepted?.apply_t_s>v.observation?.t_s;
+        const state=engineSwitchModel(v,available,waiting);
+        const enginePending=optimisticFields.has('engine')&&cmd.engine!==t.command?.engine;
+        engineSwitch.setAttribute('aria-busy',String(available&&waiting&&!enginePending));
         engineSwitch.textContent=state.label;
         engineSwitch.setAttribute('aria-checked',String(state.on));
         engineSwitch.disabled=!state.enabled;

@@ -28,6 +28,24 @@ assert.equal(evaluate('pocketRangeDrags.size+pocketRangeReceipts.size'),0);
 evaluate("pocketRangeReceipts.set('roll',{run:'next',applyAt:40,until:100});");
 c.value=.6;evaluate(repaint[1]);assert.equal(range.value,.6);
 
+// The switch can confirm an Engine start while a Roll edit is still queued or in flight.
+const loop=anchors.find(([key])=>key.startsWith('if(!dirty&&!pending)for(const input'))[1];
+const power={...range,dataset:{liveField:'engine'},value:0};
+c.el={querySelectorAll:()=>[range,power]};
+const render=()=>evaluate(loop+'const value=1;'+repaint[1]+'}');
+for(const pending of [false,true]){
+  c.pending=pending;c.dirty=!pending;
+  evaluate("optimisticFields.clear();optimisticFields.add('roll');");
+  power.value=0;
+  render();
+  assert.equal(power.value,1);
+  assert.equal(range.value,.6);
+  evaluate("optimisticFields.add('engine');");
+  power.value=.35;
+  render();
+  assert.equal(power.value,.35);
+}
+
 const position={x:0,y:0,z:0,set(x,y,z){Object.assign(this,{x,y,z});}};
 const model={visible:true,position};
 const pose=(x,y,z)=>({body_poses:{airframe:{position:[x,y,z]}}});

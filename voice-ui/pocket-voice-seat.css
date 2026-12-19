@@ -13,3 +13,9 @@ body.pocket-mobile-watch #controls-drawer #phantom-panel input[type=range]::-web
 body.pocket-mobile-watch #controls-drawer #phantom-panel input[type=range]::-moz-range-thumb {
   width: 16px; height: 16px; border-radius: 50%; background: #69b9ef;
 }
+
+/* Keep confirmed power legible while another control holds the input lock. */
+#ph-pocket-engine-switch:disabled[aria-checked="true"][aria-busy="true"] {
+  opacity: 1;
+  cursor: wait;
+}
