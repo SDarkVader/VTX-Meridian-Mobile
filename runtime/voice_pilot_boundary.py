@@ -56,6 +56,12 @@ def project(sample):
             out[key] = {k: v[k] for k in components}
     if type(sample.get("weight_on_wheels")) is bool:
         out["weight_on_wheels"] = sample["weight_on_wheels"]
+    wings = sample.get("wing_state")
+    wing_states = {"stowed", "hatch_opening", "sliding_out", "pinning", "locked",
+                   "unpinning", "sliding_in", "hatch_closing"}
+    if isinstance(wings, dict) and all(type(wings.get(k)) is str and wings[k] in wing_states
+                                      for k in ("left", "right")):
+        out["wing_state"] = {k: wings[k] for k in ("left", "right")}
     value = sample.get("stability_mode")
     if type(value) is str and value in MODES:
         out["stability_mode"] = value
@@ -87,6 +93,10 @@ def strict_json(body):
 
 
 def checked_controls(raw):
+    if type(raw) is dict and "wing" in raw:
+        if set(raw) != {"wing"} or type(raw["wing"]) is not str or raw["wing"] not in ("deploy", "stow"):
+            raise Refused()
+        return {"wing": raw["wing"]}
     if type(raw) is not dict or not raw.keys() <= CONTROL_LIMITS.keys():
         raise Refused()
     for name, value in raw.items():
@@ -106,7 +116,7 @@ class Turn:
 
 
 class VoiceBoundary:
-    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None, instrument_reader_sha256=None):
+    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None, instrument_reader_sha256=None, parked_host_sha256=None):
         if not owner_token or not voice_host_token or owner_token == voice_host_token:
             raise ValueError("Separate owner and voice host credentials are required")
         self.backend, self.clock = backend, clock
@@ -118,7 +128,15 @@ class VoiceBoundary:
         self.instrument_reader_digest = bytes.fromhex(instrument_reader_sha256) if instrument_reader_sha256 else None
         if self.instrument_reader_digest is not None and (len(self.instrument_reader_digest) != 32 or self.public_host is None):
             raise ValueError('One-use reader requires a SHA-256 digest and the exact HTTPS origin')
+        self.parked_host_digest = bytes.fromhex(parked_host_sha256) if parked_host_sha256 else None
+        if self.parked_host_digest is not None and (
+            len(self.parked_host_digest) != 32 or self.public_host is None or
+            self.parked_host_digest in (self.instrument_reader_digest,
+                hashlib.sha256(self.host_auth).digest(), hashlib.sha256(self.owner_auth).digest())
+        ):
+            raise ValueError("Parked control requires a distinct credential and exact HTTPS origin")
         self.instrument_delivered = False
+        self.instrument_receipt = None
         self.read_grant = self.last_read = self.seat = self.turn = None
         self.lock = asyncio.Lock()
 
@@ -162,7 +180,8 @@ class VoiceBoundary:
         return {"active": active, "authority": state["authority"], "paused": state["paused"],
                 "run_id": state["run_id"], "epoch": state["epoch"], "linked": active and self.linked(state),
                 "reading": bool(self.read_grant and self.clock() < self.read_grant[1]),
-                "instrument_delivered": self.instrument_delivered,
+                "instrument_delivered": active and state["authority"] == "manual" and self.instrument_receipt ==
+                    (state["run_id"], state["epoch"], state["clock_epoch"]),
                 "ai_armed": valid and bool(self.seat) and seat == self.seat}
 
     async def toggle(self, body):
@@ -207,7 +226,7 @@ class VoiceBoundary:
             raise
         return self.ui_status()
 
-    async def call(self, path, body):
+    async def call(self, path, body, *, parked_only=False):
         async with self.lock:
             if path == PREFIX + "/ui-status":
                 if body:
@@ -229,6 +248,7 @@ class VoiceBoundary:
                 if self.observation_binding() != grant[0]:
                     raise Refused()
                 self.instrument_delivered = True
+                self.instrument_receipt = grant[0]
                 return {'instruments': reading}
             if path == PREFIX + "/instruments":
                 grant = self.read_grant
@@ -276,9 +296,16 @@ class VoiceBoundary:
                 if set(body) != {"ticket", "controls"}:
                     raise Refused()
                 controls = checked_controls(body["controls"])
+                if parked_only and "wing" not in controls:
+                    raise Refused()
                 if not controls:
                     return {"accepted": False}
                 # No await between checking the seat and admitting the one-use input.
+                if "wing" in controls:
+                    sample = self.backend.observe()
+                    airspeed = sample.get("airspeed_m_s")
+                    if sample.get("weight_on_wheels") is not True or not number(airspeed) or not 0 <= airspeed <= 0.5:
+                        raise Refused()
                 self.usable(t)
                 self.backend.submit(t.seat, t.observation_id, controls)
                 return {"accepted": True}
@@ -294,6 +321,8 @@ class VoiceBoundary:
             paired = self.instrument_reader_digest is not None and any(
                 hmac.compare_digest(hashlib.sha256(v).digest(), self.instrument_reader_digest) for v in headers)
             owner = len(headers) == 1 and hmac.compare_digest(headers[0], self.owner_auth)
+            parked_host = self.parked_host_digest is not None and any(
+                hmac.compare_digest(hashlib.sha256(v).digest(), self.parked_host_digest) for v in headers)
             path = scope.get("path", "")
             # Cookie authentication is only for the HTTPS owner UI, with an exact
             # same-origin POST and the stock HttpOnly browser credential. No
@@ -308,13 +337,13 @@ class VoiceBoundary:
             legacy = (normalized.startswith("/api/pilot/") or normalized in {"/api/pilot", "/api/objective", "/mcp"}
                       or path.startswith("/mcp/")) and normalized != "/api/pilot/status"
             boundary_path = path == PREFIX or path.startswith(PREFIX + "/")
-            if scope["type"] == "websocket" and (host or paired or legacy or boundary_path):
+            if scope["type"] == "websocket" and (host or paired or parked_host or legacy or boundary_path):
                 return await send({"type": "websocket.close", "code": 1008})
             if scope["type"] != "http":
                 return await inner(scope, receive, send)
-            if legacy or host or paired or boundary_path:
+            if legacy or host or paired or parked_host or boundary_path:
                 authorized = (scope.get("method") == "POST" and not scope.get("query_string") and
-                              ((host and not paired and len(headers) == 1 and path in HOST_PATHS) or
+                              (((host or parked_host) and not paired and len(headers) == 1 and path in HOST_PATHS) or
                                (owner and not paired and path in OWNER_PATHS) or
                                (paired and len(headers) == 1 and path == PAIRED_INSTRUMENTS)))
                 if self.public_host is not None:
@@ -337,7 +366,7 @@ class VoiceBoundary:
                         if len(chunks) > BODY_LIMIT:
                             raise Refused()
                         more = message.get("more_body", False)
-                    data = await self.call(path, strict_json(chunks))
+                    data = await self.call(path, strict_json(chunks), parked_only=parked_host)
                 except Exception:
                     # Never give the voice host an internal exception, game state or URL.
                     return await response(scope, receive, send, {"error": "Voice operation refused"}, 409)
