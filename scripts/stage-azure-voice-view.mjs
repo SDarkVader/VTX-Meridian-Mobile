@@ -46,7 +46,7 @@ try{
     if(switched.split(anchor).length!==2)throw Error('Pinned Engine UI anchor changed');
     switched=switched.replace(anchor,replacement);
   }
-  await writeFile(cockpit,"import {engineSwitchModel,requestEngineSwitch} from '/pocket-engine-switch.mjs';\\n"+switched);
+  await writeFile(cockpit,["import {engineSwitchModel,requestEngineSwitch} from '/pocket-engine-switch.mjs';",switched].join(String.fromCharCode(10)));
   const app=join(candidate,'app.js');
   const js=await readFile(app,'utf8');
   const old="  if(cameraMode==='chase'){const delta=pos.clone().sub(orbit.target);camera.position.add(delta);orbit.target.copy(pos);camera.up.set(0,0,1);orbit.update();}";
