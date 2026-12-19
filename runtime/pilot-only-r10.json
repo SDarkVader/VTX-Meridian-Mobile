@@ -1,0 +1,953 @@
+{
+  "source_commit": "21a5d683df6851835d1ffb3f19b076997356b563",
+  "files": {
+    "assets/vtx_ovb/vtx_asset_specs_r02.json": {
+      "sha256": "3caa8654f18c6b43bd44aec33067a07136d2a4f8a6242aa6bd491837fcc5d1e3",
+      "bytes": 34808
+    },
+    "docs/phantom/A10C_AIRBRAKE_ECU_TEST_20261118.md": {
+      "sha256": "2e0d92afd6f543189872e96ff6a2c338959cbfc69a3fca56788a1c0464944d57",
+      "bytes": 20602
+    },
+    "docs/phantom/A10C_AUTO_LAW_AND_WHEEL_POWER.md": {
+      "sha256": "3e1083ed6aa44a7c86d4d1afe3fc712e025f2ad17b72614fcdedc3bf7b271303",
+      "bytes": 4646
+    },
+    "docs/phantom/A10C_FANS_OFF_TAKEOFF.md": {
+      "sha256": "8e97d6d6bf492122f92fac7ae554280dad3d40e8c6c039b1ff13e62564d0a5cb",
+      "bytes": 7704
+    },
+    "docs/phantom/A10C_GROUND_ROLL_VEER.md": {
+      "sha256": "ea83cea0b1d3854ddde5511422803e033cf056c9651a4363793f2425ab25c4d4",
+      "bytes": 9350
+    },
+    "docs/phantom/A10C_OPERATOR_FLIGHTS_20261112.md": {
+      "sha256": "2df8684eb09f8b04ae9f5b1d0d657f9a88892915d7ec9ee72ab33a47c8b3de9c",
+      "bytes": 2823
+    },
+    "docs/phantom/A10C_SUSPENSION_SCHEMATIC.md": {
+      "sha256": "6a66c0d48ebdbcb33be57e96f2611fade33190d964eca9cadbaa9c0b32359ee0",
+      "bytes": 5292
+    },
+    "docs/phantom/A10C_VISUAL_BUILD.md": {
+      "sha256": "ef0f2e7404afff63ed2ba4871eb82beb43704cdd32230b6ec4a4290378c5d9cc",
+      "bytes": 7364
+    },
+    "docs/phantom/A10_AIRFLOW_CG_STAGE1.md": {
+      "sha256": "6023d8ef871e2eed94a6999f062848eb4746ff45d7ff16531fb52eabde8eb9a7",
+      "bytes": 5829
+    },
+    "docs/phantom/A10_FIRST_FLIGHTS_20261104.md": {
+      "sha256": "0e18d6e308d0e987b52771a6f218da0a851e5ce91d00e73b9e1d377c776aaaa3",
+      "bytes": 13509
+    },
+    "docs/phantom/A10_UNIFIED_AIRPORT_CLIMB_20261105.md": {
+      "sha256": "03b1f9b64353ba927a578bafea487584cf638fea088559278665dd31cdcb9949",
+      "bytes": 1776
+    },
+    "docs/phantom/A10_VISUAL_PASS.md": {
+      "sha256": "0aa77462e1f6811593236db40663930a4218febb917cfd9bd3bbd0a4cff56c03",
+      "bytes": 7089
+    },
+    "docs/phantom/A10_WING_SYMMETRY_REVISION.md": {
+      "sha256": "161e46cadd526c9008df1d4ec602797dddb8ff1fddd9d2678fd16597e5ccbe79",
+      "bytes": 12550
+    },
+    "docs/phantom/A9_MUJOCO_HANDOVER.md": {
+      "sha256": "094e0a30c2548753c2180506f45806aa40cc2102b968a67ef51090a726c50798",
+      "bytes": 7280
+    },
+    "docs/phantom/A9_WING_CASSETTE_REVISION.md": {
+      "sha256": "d339f87c57d15b560b692ba78b2b7ed18022bd3639757d93fdc103cdd6644528",
+      "bytes": 13415
+    },
+    "docs/phantom/PHANTOM_A10B_MODEL.md": {
+      "sha256": "34ac510553df436122dd6137d658b117660fe2fa70c83ba739cd51a563dd7da9",
+      "bytes": 12162
+    },
+    "docs/phantom/PHANTOM_COCKPIT_LOG_2026-11-03.md": {
+      "sha256": "a647ed7ea2ef5721ba7a8aa28dbdf5e05b848ba91d374a8a0e1f0297b457223e",
+      "bytes": 9851
+    },
+    "docs/phantom/PHANTOM_FLIGHT_TEST_20261103.md": {
+      "sha256": "6065288b72c110b824a47323858d5d93f82869733501c566efdbd059d6117386",
+      "bytes": 12353
+    },
+    "docs/phantom/PHANTOM_SIM_INTEGRATION.md": {
+      "sha256": "cc76d2bba1bac023f0fe0184d1c11c91bd0abe3e075ba9225634930895633e52",
+      "bytes": 9990
+    },
+    "docs/phantom/README.md": {
+      "sha256": "81ba7848fed2225ffa238ebf7ecb0b26c0b5ca19bbb73300e6ba694bc450d2ab",
+      "bytes": 4974
+    },
+    "docs/phantom/RESEARCH_BRANCH_A9.md": {
+      "sha256": "3bca9522e2864a0d0018145beecc4c2c9c05294f4b0847a1db4ede951a4338e8",
+      "bytes": 1635
+    },
+    "docs/phantom/SOURCE_REGISTER.md": {
+      "sha256": "20ac72c4eafd65dcdab14cd03192ef1a942a20397a55f1584ef85b9dd318e5e6",
+      "bytes": 7480
+    },
+    "docs/phantom/SYNTHETIC_COMPONENTS.md": {
+      "sha256": "fc5a5d417a5ef7bcdaefcafef1835e12b25b1d677a136d2aa0f1315dceabd363",
+      "bytes": 6214
+    },
+    "docs/phantom/SYSTEMS_CONTRACT.md": {
+      "sha256": "3bbf9f5a763b2979201da710c07732f9990a8fa1f64771c28dbece688a5f772d",
+      "bytes": 9274
+    },
+    "docs/phantom/TEST_PLAN.md": {
+      "sha256": "992cfe5dd9fc5997b5165477a54a490b3f0c690f8ff181511c131ab3a0b4cc37",
+      "bytes": 7366
+    },
+    "docs/phantom/WING_CASSETTE_STUDY.md": {
+      "sha256": "0eebc2d94bc6e7ef9b0c5e2bbdcb92081c71d587f99982f9954d376ca85482bf",
+      "bytes": 16168
+    },
+    "docs/phantom/img/a10-visual-pass.jpg": {
+      "sha256": "22253685d096a168cbf8e1713b418bfdb3f331345e208349b0c8a591764b97fd",
+      "bytes": 296003
+    },
+    "docs/phantom/img/a10c-flight-brief.svg": {
+      "sha256": "9a2fd5fbc71145af69b9ff54391187f96c86c174a49acf40ed1ddbe991d720be",
+      "bytes": 3719
+    },
+    "evidence/phantom/a10_handover.json": {
+      "sha256": "50b3068409ce2040ecf798cac148d72bcd561388ce265d7acb281ff1aea105ec",
+      "bytes": 59476
+    },
+    "evidence/phantom/a10b_characteristics.json": {
+      "sha256": "594408cfe7f016fc454e0c00314c01e3d60d1b5bb92cba91198292aa6448bb45",
+      "bytes": 6151
+    },
+    "evidence/phantom/a9_handover.json": {
+      "sha256": "0b6fc5bce05c0813ae7c070a0d1fc20c74024df1629ff29573c95b32b0d5cc7c",
+      "bytes": 53236
+    },
+    "evidence/phantom/phantom_geometry.json": {
+      "sha256": "a9c7f9805a307350639267fd5411318d0070b8a055cfa903a0ebf9655746f24a",
+      "bytes": 176000
+    },
+    "evidence/source/airframe_ledger.json": {
+      "sha256": "1dabedd7c423c55a6b9910522b8003fd33cd76aafc9137c9058dcd119b9fea50",
+      "bytes": 1802062
+    },
+    "evidence/source/airframe_ledger_r4.json": {
+      "sha256": "91c1613014ca2835c83fed441dd258b240f567aaae3b0fdd2614d2a0022f8624",
+      "bytes": 1857201
+    },
+    "evidence/source/airframe_ledger_r6.json": {
+      "sha256": "1cddc683752d304cc1b7dd5016da013f3ab7abb1ef6cb419fff38eb86bffac96",
+      "bytes": 2017618
+    },
+    "evidence/source/assembly_repairs.json": {
+      "sha256": "fccd26cf70aacc845a0168d3c9235780a8af244572ceca0417582d50e2cd8037",
+      "bytes": 155425
+    },
+    "evidence/source/assembly_repairs_r6.json": {
+      "sha256": "9fcdf7cb2c536ce6bb253a84d90d08b29494921361db9736721b44eaf2566230",
+      "bytes": 351610
+    },
+    "evidence/source/blendstra_records.json": {
+      "sha256": "f0e700d43ae55dd7fbe72019809cd139b42cdc1b5566169fa645d092c5b859e4",
+      "bytes": 129169
+    },
+    "evidence/source/handoff_verification.json": {
+      "sha256": "70ca1264ce63af483b5dac9a76a8850f0444338a0a804a743e520bc455d5c098",
+      "bytes": 4712
+    },
+    "evidence/source/native_inventory.json": {
+      "sha256": "d3ddc4b3c5c7d6e8d56995e20d537517409bf3240fff4ec63641679c1a733342",
+      "bytes": 1198043
+    },
+    "evidence/source/r2_gear_area.json": {
+      "sha256": "721d6568210fa24741d02b9773d6ced3275889b64a019a233e28bc4f62b7c0fa",
+      "bytes": 59
+    },
+    "evidence/source/shaft_stored_evidence.json": {
+      "sha256": "7dda8ea425763367d48c529e727d4d962eaf00594b16f0452a2f845e6db8ab52",
+      "bytes": 3517
+    },
+    "experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz": {
+      "sha256": "2b302c2b1be729a5f2b322c294af0515ecf5b3199026c4f40bbedf961df1f12f",
+      "bytes": 782
+    },
+    "inputs/aircraft_identity.json": {
+      "sha256": "a968aa3f592b3d1c02ad7c36762f81aa755735f5a3feadbe357f387de985cb1c",
+      "bytes": 1471
+    },
+    "inputs/flight_revisions.json": {
+      "sha256": "43f439478919aaf5f14be687994b1f6da070f138d62e0ce34065c312ed0e0db7",
+      "bytes": 20819
+    },
+    "inputs/independent_rotor_screen_UNCALIBRATED.csv": {
+      "sha256": "2669442d367b5b7a05b743bd40a21abdbc38ee7eb209633978b90f4db6ae1a90",
+      "bytes": 2213
+    },
+    "inputs/live_mechanism.json": {
+      "sha256": "4b63cd76a74f7daf4ffe02641960aa9a382f2095a15c1d59c56fa0471f325b07",
+      "bytes": 446
+    },
+    "inputs/main_airport_harbour.json": {
+      "sha256": "b9a60d936d4e2aefb4cccde45f97a5efb3c1e98d43f5bcc56951f2445442851c",
+      "bytes": 47363
+    },
+    "inputs/phantom_a10_cg_changes_stage1.json": {
+      "sha256": "6c43b3a2c7ca5d040fd8432b756b7cfdf648359271b7da91c65419fd23942a6a",
+      "bytes": 105
+    },
+    "inputs/phantom_overlays/control_effectors_v1.json": {
+      "sha256": "955232f820fc4d37a2d6a7cad00f81e40b335f0eb6ff4dd38165de50ab9e85eb",
+      "bytes": 8758
+    },
+    "inputs/phantom_overlays/hull_lift_v1.json": {
+      "sha256": "1f24792e34e6adf055c90ae9fb55989f10bba0dc6109d99eda618368d26a06ea",
+      "bytes": 1416
+    },
+    "inputs/phantom_overlays/road_suspension_v1.json": {
+      "sha256": "23425d6fcac807836a26f1f4fb6733030cf3273615c2edd1657692c4a08c70b8",
+      "bytes": 1100
+    },
+    "inputs/phantom_overlays/takeoff_stance_v1.json": {
+      "sha256": "8b43c77f98e208e06bfe7434451b6bc63ae47ecd2f099eb4da5d2c831a262b76",
+      "bytes": 1856
+    },
+    "inputs/phantom_overlays/transition_ecu_v1.json": {
+      "sha256": "8ea74a60d65a553c13e2d4e6b8717741d8dac5edfe1111822342543d3a1ddd9b",
+      "bytes": 3727
+    },
+    "inputs/phantom_overlays/wheel_drive_limits_v1.json": {
+      "sha256": "53b52e4c17e1bf49fd05a72e541192c6c6696155bc8ac6e44ee041d051bd7188",
+      "bytes": 1027
+    },
+    "inputs/phantom_parameters_v1.json": {
+      "sha256": "3955457a00f9b3eadea50c4d919730099202a36d2063130e95261b466067ee3b",
+      "bytes": 59297
+    },
+    "inputs/phantom_simulation_manifest_v0.json": {
+      "sha256": "7d9c26bdd64eb3dcdf5f24143ad7cee4152d1cce2a4437d35286da9fffc6c3f0",
+      "bytes": 6690
+    },
+    "inputs/phantom_test_variants_v1.json": {
+      "sha256": "8d4762bdb6f52ec8f8c43912e749a08b20cf72838a4d05c4af8b3365ef0d035f",
+      "bytes": 1271
+    },
+    "inputs/r6_historical_valley_20261103.npz": {
+      "sha256": "456b894c85779f4b8b0f1c0d2af9726c7b732e617531472c4d9b05d8ca8e5499",
+      "bytes": 35691
+    },
+    "inputs/ricochet_profiles/rc01_hydrofoil_ski_v1.json": {
+      "sha256": "eb0cd26357f1b8cbbba904ad41de728b7b099a03a2572950702b0450ecb79ecc",
+      "bytes": 5854
+    },
+    "inputs/ricochet_profiles/rc01_planing_3pt_v1.json": {
+      "sha256": "81bcc488d6e7e6f1ac6803208078ca3743e6f24015e0112c980e8bb5e9051006",
+      "bytes": 5259
+    },
+    "inputs/ricochet_profiles/rc01_real_components_v1.json": {
+      "sha256": "f7baa31edf0f3aab7c21386e86dfcf5731c5355b1ca12aa7c4e215e724a753c6",
+      "bytes": 3914
+    },
+    "inputs/vaderland/airport-09.json": {
+      "sha256": "ecb2851e1ebb09f4cb1a3cc0eb86939f4492674ed8d8d609c6dbb9f5f61b2d47",
+      "bytes": 105123
+    },
+    "inputs/vaderland/arrivals-11.json": {
+      "sha256": "8490a70c521ce9c635cc58295824843af2dafacf7ecc72ea8c451ea4149d9529",
+      "bytes": 879899
+    },
+    "inputs/vaderland/cathedral-22.json.gz": {
+      "sha256": "1abf9febc91a1c0bffbaf8f70de7212e60400af74bdd9a7956ac3bb6f27843bb",
+      "bytes": 39067
+    },
+    "inputs/vaderland/cathedral-approach-24.json.gz": {
+      "sha256": "6a2e11e5eef578c4fd8a83d23a94a3a3daf8d08b9e961a16e7caf0aa7179ae79",
+      "bytes": 10907
+    },
+    "inputs/vaderland/cathedral-east-27.json.gz": {
+      "sha256": "e42ad0f80a7dab73b5af44c93be232ddd540f654ae647bc25d53e4a898c44664",
+      "bytes": 37217
+    },
+    "inputs/vaderland/city-02.json": {
+      "sha256": "62cbf818a3674212e689eaab0621ba8cc260cfad65c85bcfd4a034f57b37701d",
+      "bytes": 176651
+    },
+    "inputs/vaderland/city-02.npz": {
+      "sha256": "af279ea02822593479121c0ef483c7625394bc67d9525ab66e885346aa1f8fa5",
+      "bytes": 649278
+    },
+    "inputs/vaderland/city-lights-17.json.gz": {
+      "sha256": "37679cfe7e78298f5dd331f9c8720fb5b5410e6d9372cde28feb252d56f440b3",
+      "bytes": 72303
+    },
+    "inputs/vaderland/civic-13.json": {
+      "sha256": "ef111ed8152514e63db0785a2ae337a08ecd270001e0e2d1aadc96d0ac7dd864",
+      "bytes": 893963
+    },
+    "inputs/vaderland/coast-01.json": {
+      "sha256": "815dd04a04252a0701668ef7e7499cf9da905c0a3f7662a26947084a4368c8ae",
+      "bytes": 39616
+    },
+    "inputs/vaderland/crest-14.json": {
+      "sha256": "3e7cac75df3986573737772d07a6be61e27d69b7fea52006df639c5c0174cb17",
+      "bytes": 1163141
+    },
+    "inputs/vaderland/crest-gardens-31.json": {
+      "sha256": "c3e61e7b47f43d3a3ec28861429b73d2277ec31a50bfd07a5abf59da2142e89c",
+      "bytes": 110880
+    },
+    "inputs/vaderland/falls-06.json": {
+      "sha256": "dc1be9473f263f136573723df56d19a4119f89e493fc2c7c9ed741d9573af715",
+      "bytes": 219149
+    },
+    "inputs/vaderland/falls-06.npz": {
+      "sha256": "b8ef1e48b52c6b79a3596b9ae0c73e6739643b3d4b346ca64cad914b10165f1a",
+      "bytes": 5668
+    },
+    "inputs/vaderland/geography-01.npz": {
+      "sha256": "06fa35335c215f955498a1f0ca7a6cf6f13f8e920935ddb835396c7b165cfb0e",
+      "bytes": 645804
+    },
+    "inputs/vaderland/grand-loop-30.json.gz": {
+      "sha256": "34ab8981da27c362c5817cdb8862ad4d4d320324cfa53a6f58313e9ae23738a9",
+      "bytes": 539065
+    },
+    "inputs/vaderland/groves-01.json": {
+      "sha256": "f21ddb7d5067c2f9963714d7e0537b7d82f7d178f842d7672f374e4b5762f01d",
+      "bytes": 154416
+    },
+    "inputs/vaderland/instrument-room-21.json.gz": {
+      "sha256": "3264f77310e9fb0008f7a05cd07985c3148e1df8ea4385ee8323c25ee185ddac",
+      "bytes": 164956
+    },
+    "inputs/vaderland/landing-10.json": {
+      "sha256": "e50dd28b8b59f98200450961432ae51acb86c6831f29be85178184528a1ae9e2",
+      "bytes": 11492
+    },
+    "inputs/vaderland/lantern-islet-28.json": {
+      "sha256": "a7859dfa0d291cd7b2ca83b1ed13381d451fbc45830701f777d27d89161b71db",
+      "bytes": 9655
+    },
+    "inputs/vaderland/lantern-marina-32.json.gz": {
+      "sha256": "65397b171ee22a5dd591feaf91985fb275c649f6cfa5f06079e5d71afba48e24",
+      "bytes": 39587
+    },
+    "inputs/vaderland/market-16.json.gz": {
+      "sha256": "c9696dafc518a1c205d172b7d396239545518821f13826772da06e3ee986727d",
+      "bytes": 3456593
+    },
+    "inputs/vaderland/meridian-05.json": {
+      "sha256": "cd8076372603f6cf3c5c28985cb74fe414aa3e4ea8649c7cbfd44106f5379d0d",
+      "bytes": 1200881
+    },
+    "inputs/vaderland/meridian-05.npz": {
+      "sha256": "510a6a0f1368b69ea633044ff60d3fdfa362408e3f62e3237670b4a4c06977b7",
+      "bytes": 655411
+    },
+    "inputs/vaderland/meridian-air-29.json": {
+      "sha256": "1f91e23d881a3a9ef3e094d58f595087e1d054e8cbdf0e93a2ad46b4403a4632",
+      "bytes": 3732
+    },
+    "inputs/vaderland/meridian-yard-25.json.gz": {
+      "sha256": "9ee2e18ee6a3deae504ee8d2c62d1e57bc56d816a3d44f3a2bce96235a9d9eaf",
+      "bytes": 6842
+    },
+    "inputs/vaderland/night-15.json": {
+      "sha256": "2cf69eeba11970c2e601a32d3b059b23f6255a2a1596584dd34ce332a4508d0e",
+      "bytes": 1546085
+    },
+    "inputs/vaderland/operations-12.json": {
+      "sha256": "19d5cc713aea12db8060b09725e69da721ddb572f6682d611a0b1b894afd3df6",
+      "bytes": 505733
+    },
+    "inputs/vaderland/parallax-19.json.gz": {
+      "sha256": "c1e5987327e41cff299a6e08a71406e4fcfc3a4cda18932d7ba7766769e7d01c",
+      "bytes": 140535
+    },
+    "inputs/vaderland/parallax-court-20.json.gz": {
+      "sha256": "3f70403ce458633309143fbf3fe497269ec4693486d5fa934492be131143e10c",
+      "bytes": 88317
+    },
+    "inputs/vaderland/proving-loop-survey.json": {
+      "sha256": "ab12dc0096db27820c81f5d6f91a3f1254311bc1ad0c77651a2e72c1ce05d3e5",
+      "bytes": 19317
+    },
+    "inputs/vaderland/proving-loop.json.gz": {
+      "sha256": "5f3b9b4ae8e9f168defee4a4758f4facc841e8e47b150586d77d9c303f424b6c",
+      "bytes": 886492
+    },
+    "inputs/vaderland/rooftop-quarter-33.json.gz": {
+      "sha256": "9e06c44d971b2bd6c4e4e56eb1169b953b549a0a2640b4b18465b93e1f13c9cf",
+      "bytes": 69374
+    },
+    "inputs/vaderland/routes-03.json": {
+      "sha256": "bba4d99f4e2cabebfca30efc8c8e72099ec2cba518316e1a5d21ef83587660dc",
+      "bytes": 730564
+    },
+    "inputs/vaderland/routes-03.npz": {
+      "sha256": "a5070b6f1b80ecc90c6d0b87b4d5b22522ebbad3c7be931de9f2c8a53223024e",
+      "bytes": 650067
+    },
+    "inputs/vaderland/vaderland-04.json": {
+      "sha256": "189ac0e90443394aa57d4ebda26f56210e7fbec9828640c608737393dd3e8f74",
+      "bytes": 965835
+    },
+    "inputs/vaderland/vaderland-04.npz": {
+      "sha256": "505aecc35fdd1abab884e67d456118cb0aa480db2485e731ede8a92dd9eca8c5",
+      "bytes": 714226
+    },
+    "inputs/vaderland/vertical-loops-26.json.gz": {
+      "sha256": "04b70ca329f95dc1d7a8291d554aace94d8068e9070a8aa5ee5b5b5b4a50eeba",
+      "bytes": 580855
+    },
+    "inputs/vtx_calibration_required.json": {
+      "sha256": "33f1da321e95269763846fadffcb3238d7e859466eb28381846f209cf4d6d420",
+      "bytes": 674
+    },
+    "native/runtime/air_tours.py": {
+      "sha256": "7c6b5aa9496cc4afb9d258a5996b60cfd991b1c62f22e0633c09f9b92641d3ed",
+      "bytes": 16410
+    },
+    "native/runtime/boat_mission.py": {
+      "sha256": "035accdbbcf33dc037cd3f8527b45907c673d5e3483172089194c8b02581b459",
+      "bytes": 19021
+    },
+    "native/runtime/checkpoint_recovery.py": {
+      "sha256": "3205913d3dcb1491756ff842f7ee6726808931433d84a4a853526f9039eab561",
+      "bytes": 13191
+    },
+    "native/runtime/cirque_session.py": {
+      "sha256": "bd769a69ea88b12a25f9a445ecb994dd629b30bc3eceaab61789e00460c80ef9",
+      "bytes": 4336
+    },
+    "native/runtime/coastal_tours.py": {
+      "sha256": "720b9155910de9d1edb76e1d4fd25b247bb6cc626169628870a453ebbdf731f6",
+      "bytes": 9036
+    },
+    "native/runtime/flight_archive.py": {
+      "sha256": "3853757e80887b59c6ac18dbcaf20379fa17eded73fed95cd75d1e5e1c65bee9",
+      "bytes": 36575
+    },
+    "native/runtime/harpie_launch.py": {
+      "sha256": "5389f3ebca5afadc8fc01ced0d230f5096bbb085c2606a2ff66f6eeb564bffbe",
+      "bytes": 18991
+    },
+    "native/runtime/harpie_mission.py": {
+      "sha256": "6fd5d4bebd7ee9bed5830311c0665cd7c7873603f6f97159e9dab8413f379309",
+      "bytes": 14317
+    },
+    "native/runtime/harpie_visual.py": {
+      "sha256": "2ad7f71bbf4053113e061752271a27da373b885ea90e22a070df9918e4f0d771",
+      "bytes": 1074
+    },
+    "native/runtime/last_departure.py": {
+      "sha256": "2171a45c5a436a51b25ec12c2044a7690cc865d4674f37b0002bac1ccb1d0066",
+      "bytes": 7402
+    },
+    "native/runtime/launch_backend.py": {
+      "sha256": "1ac53d93e2211e39b76b0d19eed30753e93aa13c4208a9ef3f2d2f3ec4e4da0e",
+      "bytes": 16665
+    },
+    "native/runtime/meridian_alpine.py": {
+      "sha256": "4153205c8ad3ad6e7cd266b7e817ffb6cf269c0007ef0f28af086e09c0051548",
+      "bytes": 17440
+    },
+    "native/runtime/meridian_crossing.py": {
+      "sha256": "e5927a39ec047f512f710cd9c215272b783ea08a0373a38b53b8b35f91e53e6f",
+      "bytes": 6193
+    },
+    "native/runtime/meridian_freight.py": {
+      "sha256": "f14fb578a779f33c77f646bc9f99e085b0dcf1d01c6ed566f99fe4c05a86a4ad",
+      "bytes": 9217
+    },
+    "native/runtime/meridian_grade.py": {
+      "sha256": "bc907faff0443d886d3283e293082e273f984514346e44d46f7f40403513e73a",
+      "bytes": 22114
+    },
+    "native/runtime/meridian_headwaters.py": {
+      "sha256": "64b806ad104e1566d38cba47d09f1036d6121d5fbac50b8adf2e93ad50765875",
+      "bytes": 2413
+    },
+    "native/runtime/meridian_ribs.py": {
+      "sha256": "24046438bc7c3517d38e85f85bdf871a351196476a01454f23133cb2671ea159",
+      "bytes": 5193
+    },
+    "native/runtime/meridian_roofs.py": {
+      "sha256": "95130728936d2d028eb8f0ddd5bf4b4e5a7a722863de3c1436cb8252da61d105",
+      "bytes": 3823
+    },
+    "native/runtime/meridian_summit.py": {
+      "sha256": "80b669c7fb9e154ddfa6ecf7a058398dfef1526803c02f21cd4df731866da546",
+      "bytes": 5581
+    },
+    "native/runtime/meridian_vehicles.py": {
+      "sha256": "352c41776b108beb9cc4973343401db4298d5395598e9fa1aaa8f72cbea2d32c",
+      "bytes": 41182
+    },
+    "native/runtime/mission_authority.py": {
+      "sha256": "f0ceb20a6c2d1f3ac95fc62d53ae9a9ddb1085f2c57e3dd0eed68bd6fa58fb4b",
+      "bytes": 14742
+    },
+    "native/runtime/mission_tours.py": {
+      "sha256": "3df742ee884f06633cbef0ddd2d53a349ae9095fdcac2115a443bb39ec618100",
+      "bytes": 14265
+    },
+    "native/runtime/nevaldi_manual.py": {
+      "sha256": "aad6e0eedb1503c557179b29f25a554be7a0aa535507839ae1802336b2dd8fbb",
+      "bytes": 7167
+    },
+    "native/runtime/ovb_load.py": {
+      "sha256": "ed6411820f652132fb1654096ed421fcc94a739dd94f32acf773c60c7a9a00ac",
+      "bytes": 9971
+    },
+    "native/runtime/ovb_service.py": {
+      "sha256": "2e2c6cd309835b5de5c12d095b366159242670daf691ff5c1b8a403736e5f67a",
+      "bytes": 10556
+    },
+    "native/runtime/ovb_sites.json": {
+      "sha256": "32c681ceed21b8b80f3d8240621813b8ffe3cc51601423c768c326ba8545a1f0",
+      "bytes": 7012
+    },
+    "native/runtime/pilot_boundary.py": {
+      "sha256": "7e9ffafda92f0066d10a0ff04649bb13cf3ba0cca40dac64061ca58aab761fd4",
+      "bytes": 18053
+    },
+    "native/runtime/placement.py": {
+      "sha256": "602b051034fc96976939c5b6efe8bb9bca5fc1d7a41c06eed024a544ee141319",
+      "bytes": 3315
+    },
+    "native/runtime/placement_policy.py": {
+      "sha256": "f384a32a0c5d490fdc6bc97e1f522a4dbf1cb73e983cb37f7f58c46fd3e4177c",
+      "bytes": 3111
+    },
+    "native/runtime/proving_access.py": {
+      "sha256": "dd969faa3cfc7305249fc9135d79f8f80b3d499e0e985ecdb6229c2f2d91a05e",
+      "bytes": 12465
+    },
+    "native/runtime/r6_placement.py": {
+      "sha256": "c2f8100263d590d60cbad4885d1ca603a7c6cd5769820e824cd2bd7768b3d57e",
+      "bytes": 6362
+    },
+    "native/runtime/scenarios.json": {
+      "sha256": "8b3df3c235a5df0af31d3bbdb43075e4cc85433f0b95b7f3d846ba51703db9b3",
+      "bytes": 4483
+    },
+    "native/runtime/station_contacts.json": {
+      "sha256": "feaa9d032058434882a76405dd384e17945b4a4b6760bb1b57f7c7b6eb67525b",
+      "bytes": 181261
+    },
+    "public/assets/phantom-a10b-visual.glb": {
+      "sha256": "45364301f2950ca57e5b34ac73d29b0abe11471dd82f0fe0e5068da70418a93e",
+      "bytes": 10970136
+    },
+    "src/harpie_study/__init__.py": {
+      "sha256": "79f88777f8dff7362cf1191d9c4c0ca8e48d1736748d7d5f638308900d919fcb",
+      "bytes": 2004
+    },
+    "src/harpie_study/aerodynamics.py": {
+      "sha256": "40421a2a1d8bc08ef34dae358c6fedb6ea80614a9e3cc32ff104b2b401c074f1",
+      "bytes": 17398
+    },
+    "src/harpie_study/anthropometry.py": {
+      "sha256": "f4f1aaacdb7b7991516c491dbf51c35a8f4b95861ce0eddb6fdda08340f5ec5f",
+      "bytes": 15159
+    },
+    "src/harpie_study/components.py": {
+      "sha256": "c992ed5794c838cd784d72d13be2aa0954d72edbad1dcd0f038c4f41f2631af3",
+      "bytes": 34714
+    },
+    "src/harpie_study/environment.py": {
+      "sha256": "1cbf973cd79b40cdf5ca447fdcb70fcbcdd9cfe4128c7fcdce3d588764999d9d",
+      "bytes": 10695
+    },
+    "src/harpie_study/flight_controller.py": {
+      "sha256": "c80b57555a004b5509d573fd66ffac88a5b656102cf95fe9a3a23c6ce81369aa",
+      "bytes": 21053
+    },
+    "src/harpie_study/mechanisms.py": {
+      "sha256": "0b8f298f6c552c4eab497846c7e2b4d050974b4505b0ac5ff243ad412aacf242",
+      "bytes": 4251
+    },
+    "src/harpie_study/propulsion.py": {
+      "sha256": "5030943669bfefbee7c3f3b745f519c85d13653a0202dc428b8d494090ccca5f",
+      "bytes": 6233
+    },
+    "src/harpie_study/simulator.py": {
+      "sha256": "5da8ebcb08b404bdb416929c49648473f98d9af5320ddc67eab8221d80876226",
+      "bytes": 37914
+    },
+    "src/harpie_study/spec_builder.py": {
+      "sha256": "0d695f457da8ed23cbee5fbfe0c11df690b36b37647936f71244f7bf1d1618d1",
+      "bytes": 39765
+    },
+    "src/vtx/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "src/vtx/_rotation.py": {
+      "sha256": "238bfbd543197fbb0c1ee8b41d74a35c1cecb7599bd9b693526ee8a0d831506d",
+      "bytes": 2808
+    },
+    "src/vtx/aero.py": {
+      "sha256": "2f912138c1fe87f071e6ca25dbf10556037d5ba62cdfc67b4eaed9c4cf78d622",
+      "bytes": 2915
+    },
+    "src/vtx/air_trial_timing.py": {
+      "sha256": "be4c671489ed2b938d4a0e474cd62a9c198145c0640efff48f5f140534c0f9b0",
+      "bytes": 2027
+    },
+    "src/vtx/aircraft.py": {
+      "sha256": "fc217ce4d3f5cf16fefaae66d8945ac9e5d80eb1903860f270b282f83ffe0cc0",
+      "bytes": 42480
+    },
+    "src/vtx/airport_harbour.py": {
+      "sha256": "dce559cbc96054ef30a09ff56c94a4cda90c1e5c419760a77c61cabce7040672",
+      "bytes": 4314
+    },
+    "src/vtx/atmosphere.py": {
+      "sha256": "22282278dbe57d86d4785ac0e604d2f42f3752b2edc80d219f7b00425093dba2",
+      "bytes": 933
+    },
+    "src/vtx/cathedral.py": {
+      "sha256": "a1ab53c9d68a199f86dcd56516220734ba6b05c77fd2c81c19c3d249790bbe57",
+      "bytes": 1978
+    },
+    "src/vtx/cathedral_east.py": {
+      "sha256": "4dac252d796d29390a0c248febb48d3889e3fd8f9af58072a97b0c42cfd3f56a",
+      "bytes": 1945
+    },
+    "src/vtx/cathedral_grand_loop.py": {
+      "sha256": "0390dcf8d08412c7ed9895f603dd360ac750e707118e0375e2143eabf5efd57b",
+      "bytes": 1608
+    },
+    "src/vtx/cathedral_speedway.py": {
+      "sha256": "5112c3a8c0b71e5b91c63225849e435bea5973f31a38c9d4cfe51c9fd11289dd",
+      "bytes": 19924
+    },
+    "src/vtx/cathedral_speedway_layout.py": {
+      "sha256": "cf7f8bcf821f393b8afd48f4967d02896a03c89388ac48792185331df3b1dc52",
+      "bytes": 7892
+    },
+    "src/vtx/cirque_stage.py": {
+      "sha256": "3b9cfac3e738ec5f5ec3319402084c25a16f8e9976031e8cf17b69bdc3f2abdd",
+      "bytes": 3948
+    },
+    "src/vtx/course_timing.py": {
+      "sha256": "09ddec1b5be18ed6c17150df85e0a834f8ebad053a3630f317f8728ebf272bbe",
+      "bytes": 2271
+    },
+    "src/vtx/crest_gardens.py": {
+      "sha256": "16d4bd42f97b2bfb1aa0100dc83ec7b50eb1e06ced822461d2dc7c3a8d5cb066",
+      "bytes": 851
+    },
+    "src/vtx/dashboard_site.py": {
+      "sha256": "ffa9c4db68e35404a4a6199aabacc2be8d299c2bde86f64b64823a16326ae749",
+      "bytes": 3617
+    },
+    "src/vtx/ducted_fan_screen.py": {
+      "sha256": "9f60ed04afbf3836c4961ccd602d38aa1f62756b50adea825c61856aaf3d6cbb",
+      "bytes": 1920
+    },
+    "src/vtx/experiments.py": {
+      "sha256": "eb74805dbd3ca2bc8533553a9fa4557ae39f377efc5877e93025feacadeb012e",
+      "bytes": 13163
+    },
+    "src/vtx/frontend_identity.py": {
+      "sha256": "098c31eb03685b6c803a2d437d23a13dc20519927c70f24f67b1864a453ca7c6",
+      "bytes": 3390
+    },
+    "src/vtx/governor.py": {
+      "sha256": "3e4b8664c39a7c084763150187a764472df1179a5d069e8c6819b73c81eadc97",
+      "bytes": 2473
+    },
+    "src/vtx/harbour_fleet.py": {
+      "sha256": "e555abbcd272cff1fd8fcc947f72ddead8d61290e339f49872f79ef75b752efd",
+      "bytes": 47101
+    },
+    "src/vtx/harbour_session.py": {
+      "sha256": "be6a7c3e50effca745d419be62f6f55d1c4fe25935af21c0c45e0b61f675ec17",
+      "bytes": 36553
+    },
+    "src/vtx/harbour_trial.py": {
+      "sha256": "3591f19ef8114f1bff76e128109bdf8f43eaa0b738e5df719f85e63f536f7e96",
+      "bytes": 8539
+    },
+    "src/vtx/harbour_water.py": {
+      "sha256": "3ca0ad6a54e0b6705ced8c6739c58c502ee4416f7442eb2bd4b8b13b34a8fcc2",
+      "bytes": 24066
+    },
+    "src/vtx/harpie_live.py": {
+      "sha256": "22f134f2cc1e2014642a5413956d1ab5c0364df38208c4935ddf2fd1d67b9657",
+      "bytes": 19823
+    },
+    "src/vtx/harpy/__init__.py": {
+      "sha256": "12d716deb0947c8e0ed062368ad22574244af9443cd0785b02b4e1b190a49132",
+      "bytes": 44
+    },
+    "src/vtx/harpy/plant.py": {
+      "sha256": "dceb84a474e023617d9d5486ba40b72e147f0c37522936f78bdd53f022c3312c",
+      "bytes": 9138
+    },
+    "src/vtx/lantern_islet.py": {
+      "sha256": "58525f00bddc5d59821fbdbed431fdb4b39aacd139929ccd314494e3cb48481a",
+      "bytes": 701
+    },
+    "src/vtx/lantern_marina.py": {
+      "sha256": "8b16927670babd1c207a9af2f9dbd638103c4ca1f5e7a29ac36d1b5cbd92fb60",
+      "bytes": 1484
+    },
+    "src/vtx/live_server.py": {
+      "sha256": "ff6e3c6db11b38601f9636bc6440bd64a631acc94cba968ba6eef5dc50d9f9e0",
+      "bytes": 184874
+    },
+    "src/vtx/meridian_air_trials.py": {
+      "sha256": "7e36789e826aaeff18020d2ea7816c8534a9e0a00593a55169124b56ea85f02f",
+      "bytes": 930
+    },
+    "src/vtx/meridian_parallax.py": {
+      "sha256": "079bd4ded425e65ce85ffcf9abda1267418a164163e125889b5c9c96e168d906",
+      "bytes": 2549
+    },
+    "src/vtx/meridian_yard.py": {
+      "sha256": "46fcb86edc280ccf6acd5674c2e8a85c1a31b04d519f8d69bef841fe46fa6309",
+      "bytes": 1135
+    },
+    "src/vtx/mission_selection.py": {
+      "sha256": "7d0be1ed3841071808f5e06706fdb24b00d1d789f0c53a8c23a5dbe8e4bc563e",
+      "bytes": 2616
+    },
+    "src/vtx/mission_timing.py": {
+      "sha256": "d34feaf95f7694fdb2f33fb38280c20cdb783cb699e189f7d5ec6c20d3726d0d",
+      "bytes": 5049
+    },
+    "src/vtx/phantom/__init__.py": {
+      "sha256": "beb655b477646fa84c5459353cabb7c90abf2e18d62a36389dbddc1a2911a4a7",
+      "bytes": 213
+    },
+    "src/vtx/phantom/controls.py": {
+      "sha256": "a7d42c6b8dbd740f6252a722a7af4dd8ffadd55f2cdaecee94e0abc94c953de1",
+      "bytes": 26448
+    },
+    "src/vtx/phantom/energy_bus.py": {
+      "sha256": "ac10351afda34d903749ef3e764a6c48d789d3f625e81c0fc934aceedc9e94da",
+      "bytes": 13533
+    },
+    "src/vtx/phantom/experiment_config.py": {
+      "sha256": "d0d4ccc5a7258b55594007831b7e670f349fa6a89ea503a840bc2f608d66c531",
+      "bytes": 2909
+    },
+    "src/vtx/phantom/flight_revisions.py": {
+      "sha256": "bda2f63583c1c6b437114296ee9789efc80548348c0fc74c36831642c83be28f",
+      "bytes": 540
+    },
+    "src/vtx/phantom/geometry.py": {
+      "sha256": "70aea02ef1ff63ff952acd0d14dd99df2ebc6cdcd5b1c2fed074f4b1e38751db",
+      "bytes": 1993
+    },
+    "src/vtx/phantom/identity.py": {
+      "sha256": "361e86243e821ed920f18a1de7bd2255b2ee0936903f0502e14e64e038d94a0d",
+      "bytes": 6604
+    },
+    "src/vtx/phantom/ledger.py": {
+      "sha256": "ceadff4733713c73b52ac4f2c26917f3df9626603ebd8097990cf218870cd80f",
+      "bytes": 23186
+    },
+    "src/vtx/phantom/live.py": {
+      "sha256": "20602a8d4cdd0fbcafbfac0964459d2e409bd21a73184fd3a42908741d282ab6",
+      "bytes": 15198
+    },
+    "src/vtx/phantom/mission.py": {
+      "sha256": "889ddb6c8666681a8580d668834c74f23de7274a9daacf89d4465139c6d78ad0",
+      "bytes": 3686
+    },
+    "src/vtx/phantom/overlays.py": {
+      "sha256": "ab0642582a12ec49a0c7c7ff944c9fb0f999bf542d66821210ed0aa0bdf3d93e",
+      "bytes": 1067
+    },
+    "src/vtx/phantom/params.py": {
+      "sha256": "853f47ec4d85ee82d5466702704ab450a8ff294b8f20e3359b1112f63dd2a1c7",
+      "bytes": 9237
+    },
+    "src/vtx/phantom/plant.py": {
+      "sha256": "5879ae50de55d2522a3e7ff4b7a7357afd51e1468931e9e62d98cecbdad994bc",
+      "bytes": 84901
+    },
+    "src/vtx/phantom/propulsion.py": {
+      "sha256": "c342cca3029372c7c271b98c10df08eef82b9dc577b12112088162c8bb81dd46",
+      "bytes": 5966
+    },
+    "src/vtx/phantom/surface_aero.py": {
+      "sha256": "96dd15e86bb956e1366d6c35fd93c1cc1ba0c7a928492cf4da9cf0b37661ca18",
+      "bytes": 11849
+    },
+    "src/vtx/phantom/terrain_ray.py": {
+      "sha256": "9073182adacf40403f89c80a11f82928ca88b23a857eca953e6a2b33dc31333e",
+      "bytes": 7703
+    },
+    "src/vtx/physics_model.py": {
+      "sha256": "fcea4cff322853a4cbe27c81cdc05700fe80db3238149b2be1e74ec3289b525f",
+      "bytes": 10808
+    },
+    "src/vtx/pilot_api_recorder.py": {
+      "sha256": "6092366b4dfb4b15722cf25463dea3f88398f59f954c55288bdd59aeab1ae993",
+      "bytes": 6668
+    },
+    "src/vtx/pilot_command.py": {
+      "sha256": "3cbc0ee147b041cde511e47e8f2886d4e1ff480bda1eab9062ebf88d38b58d88",
+      "bytes": 12472
+    },
+    "src/vtx/pilot_exchange.py": {
+      "sha256": "a170360c28629597d11c07f8e987090207acfce2b6f5db0694b610169af5b024",
+      "bytes": 2918
+    },
+    "src/vtx/pilot_policy.py": {
+      "sha256": "8f6ddd86bbb93c5b2c3f8e8916a723b378a693b05bfdc7583f2537e5464ae9c4",
+      "bytes": 1465
+    },
+    "src/vtx/player_journal.py": {
+      "sha256": "e0626f529e445d007fde072b97c13236161614c9de38f0e60a1143da3840f967",
+      "bytes": 16111
+    },
+    "src/vtx/player_position.py": {
+      "sha256": "60978a25770a9975f35ccb2a2493efa377b49e6391e97a34e8af1e093e85f5e9",
+      "bytes": 9675
+    },
+    "src/vtx/player_storage.py": {
+      "sha256": "a85c7f256dd7cd273fa0a616217b4071ee4ce0a0d2902737ff2240445829e823",
+      "bytes": 7411
+    },
+    "src/vtx/playgrounds.py": {
+      "sha256": "f460b2988cdd52d6db36b3e277c24c8025be85ed5c8d11f05571f114adb22488",
+      "bytes": 1020
+    },
+    "src/vtx/proving_loop.py": {
+      "sha256": "0722dc1fcbcb863157ecb4f0433d02281a4002bbe778282e1c24b7e835dff9af",
+      "bytes": 2643
+    },
+    "src/vtx/public_assets.py": {
+      "sha256": "afa0002362f653c8deb21d95eb5a5105e3154fcef2a098a3350797cae9200503",
+      "bytes": 1201
+    },
+    "src/vtx/r6_historical_valley.py": {
+      "sha256": "4ba98c1f22ad2011a9ba63d3393e8e75193cb12c1a6187dafb3bd8147c7a6585",
+      "bytes": 3156
+    },
+    "src/vtx/r6_hold.py": {
+      "sha256": "e19000937619f4b51adf71e8104cbaa307b6d8d7469755f80d712985876fbe3f",
+      "bytes": 4622
+    },
+    "src/vtx/release.py": {
+      "sha256": "def5394e7997a54a8f95f7f2d6e14866814c2e16c2d42742c0383094f9823e57",
+      "bytes": 1062
+    },
+    "src/vtx/ricochet/__init__.py": {
+      "sha256": "19e4d8f49b2fb76325c2af8444019a5a099edbbb2ce8002e96d084bc263145c6",
+      "bytes": 781
+    },
+    "src/vtx/ricochet/aero_buildup.py": {
+      "sha256": "92f9a6b6d0ebc9e431fc3f99af0db22fe1d65b32f56504e0098297bf96c38b49",
+      "bytes": 13897
+    },
+    "src/vtx/ricochet/concept_a_builder.py": {
+      "sha256": "00b3b1a0717a0adf274ea302731abcc031711334942e96c549d79a314b4d8879",
+      "bytes": 77856
+    },
+    "src/vtx/ricochet/hull_geometry.py": {
+      "sha256": "3b25d3871c37c4db408a6e325cdba714e0103da74c4c9a508d852642f289487d",
+      "bytes": 18582
+    },
+    "src/vtx/ricochet/live.py": {
+      "sha256": "84f3cb66f1afbc4a1bb34443142ec43c2490f8948e4ae529c6b32f628df5cd53",
+      "bytes": 30587
+    },
+    "src/vtx/ricochet/mass_register.py": {
+      "sha256": "ad44b2ed19e8ba316e07441ebf87969793951f58b4161e6856fe499ba9808760",
+      "bytes": 44926
+    },
+    "src/vtx/ricochet/plant.py": {
+      "sha256": "54506905f6c746dab8c84afb21f2fcdcf749ded8c07e91d4446c3895b2c218b5",
+      "bytes": 170194
+    },
+    "src/vtx/ricochet/real_components.py": {
+      "sha256": "3e421a437cfee7aefe9709dae1edca7521c3124b0f8c9627ae6d252424c78ec0",
+      "bytes": 35547
+    },
+    "src/vtx/ricochet/scenarios.py": {
+      "sha256": "42133b752b1ebf00ff6fe3e91d968d0bdd9c8cc8603fb3c7e12066bf5871ba17",
+      "bytes": 17557
+    },
+    "src/vtx/ricochet/spec_math.py": {
+      "sha256": "7bc37be193392ad03302669caafd3fb139d70bc9a46a4c1a538776c2b26d6cb5",
+      "bytes": 24047
+    },
+    "src/vtx/rooftop_quarter.py": {
+      "sha256": "62811048351b48ecc686292655d8575620e494ea009c98dba7ce940b7613f00b",
+      "bytes": 3340
+    },
+    "src/vtx/scenery_mesh.py": {
+      "sha256": "17719e349b9ecb323e2d03275de75a519b34dd048f22ff02b44d73dfd28e44e7",
+      "bytes": 6026
+    },
+    "src/vtx/training_assist.py": {
+      "sha256": "4b54dc05fc08885407e2a830030e971105b94d3240f77008561fa6642807e06c",
+      "bytes": 1381
+    },
+    "src/vtx/urban_reference.py": {
+      "sha256": "4b27d7e2dbbe35655ced7379f77bd02e48737e09ac542576bbeeb6177160b452",
+      "bytes": 7772
+    },
+    "src/vtx/vaderland.py": {
+      "sha256": "6f70150acca4747bf015edba6baa96ba68543f2ba06d36de551e028d6302ac15",
+      "bytes": 24779
+    },
+    "src/vtx/vertical_loops.py": {
+      "sha256": "835af0f53a142942dd9ffec5da0a3974a3de3b8753ba74f664301709bbd1941b",
+      "bytes": 998
+    },
+    "src/vtx/water/__init__.py": {
+      "sha256": "9a3ef6213ea0a5c930dd551659144acd98cc6ee2a6c2494dafbe01ddb9f1051e",
+      "bytes": 1431
+    },
+    "src/vtx/water/datum.py": {
+      "sha256": "fbd701f34f77071c37ea2e18f5f4e89bd654f92ae1ebe0a670f22c4d24dec97b",
+      "bytes": 9343
+    },
+    "src/vtx/water/hydrodynamics.py": {
+      "sha256": "6edd4f67625f5b11e98360758eb7f458a9f1dfc0103489cbc183e33d9b350b82",
+      "bytes": 36227
+    },
+    "src/vtx/water/lake_world.py": {
+      "sha256": "e0721cda18e6399e514e5820bfebb375cff90cfcd93b822feb7cef75e3ba7355",
+      "bytes": 28316
+    },
+    "src/vtx/water/open_water.py": {
+      "sha256": "903617279f38a7c2fab3b1cf599e167fad4507d6a312b3a6ff528180c48ee6d0",
+      "bytes": 19477
+    },
+    "src/vtx/water/rapids.py": {
+      "sha256": "7ad09e6099b77f6fb802dce5f0190a6a9d345ecea8170a7e8ce829c44bb3f000",
+      "bytes": 7118
+    },
+    "src/vtx/water/repeated_faces.py": {
+      "sha256": "545b86c9108eed7fcd90b366913dfe5b96e69316ba4cda16405875158f9ac677",
+      "bytes": 10366
+    },
+    "src/vtx/water/shallow_water.py": {
+      "sha256": "6ff6e69d0c731d036865eb3abed4b6ce391f2b5c81d82dddc42c28ea7ea879e3",
+      "bytes": 41451
+    },
+    "src/vtx/world.py": {
+      "sha256": "a3d077bb744415409c31f0175282a219047f123edf05e850ef375f354f29ab6a",
+      "bytes": 19239
+    },
+    "src/vtx_offline/office_pilot.py": {
+      "sha256": "a77cc6016f93f01d4215da0598bb28bee2501d61de35324c1b41ad5f4bea9f5c",
+      "bytes": 11168
+    },
+    "tools/vtx_pilot_mcp.py": {
+      "sha256": "871ffe4df6b4f843f96ea8bdc5478b276b2a0ea653decfaf51e5b6de94dd3874",
+      "bytes": 34506
+    }
+  }
+}

@@ -35,8 +35,31 @@ let injected=js.replace('function connect(){',`function connect(){globalThis.vtx
 if(injected===js)throw Error('Upstream observer entrypoint missing');
 injected=injected.replaceAll('if(post)post.render();else renderer.render(scene,camera);',
  'if(post)post.render();else renderer.render(scene,camera); globalThis.vtxPocketTiming?.frame(now);');
+// Keep the shared scene renderer, but never paint the bundled desktop/offline world
+// while the protected Meridian world is still loading or cannot be verified.
+const worldStart=injected.indexOf("api('/api/world').then(w=>{");
+const worldFail=injected.indexOf("}).catch(error=>{\n if(document.documentElement.hasAttribute('data-vtx-local-road-display'))",worldStart);
+const worldEnd=injected.indexOf("const q=new THREE.Quaternion(),pos=new THREE.Vector3(),cameraTarget=new THREE.Vector3();",worldFail);
+if(worldStart<0||worldFail<worldStart||worldEnd<worldFail)throw Error('Upstream world boot path changed');
+const oldWorld=injected.slice(worldStart,worldFail);
+const worldBoot=oldWorld.replace("api('/api/world').then(w=>{","openPocketWorld().then(({view,w})=>{")
+  .replace("}buildWorld(w);connect();","}buildWorld(w);updateView(view);connect();");
+if(worldBoot===oldWorld||!worldBoot.includes('updateView(view);connect();'))throw Error('World boot patch did not apply');
+injected=injected.slice(0,worldStart)+`async function openPocketWorld(){
+ const view=await api('/api/view');
+ if(!view?.environment?.displayed_world_sha256)throw Error('Waiting for the live Meridian scene. Reload when the solver is ready.');
+ const w=await api('/api/world');
+ if(!worldMatches(w,view.environment))throw Error('The viewer and live solver are on different worlds. Reload the matching preview.');
+ return {view,w};
+}
+`+worldBoot+`}).catch(error=>{
+ $('loading').textContent='Mobile scene not loaded: '+error.message;
+ $('view-sync').textContent='NO VERIFIED SCENE';
+});
+`+injected.slice(worldEnd);
 const outRadio=patchRadio(radio);
-await cp(src,dst,{recursive:true,errorOnExist:true,force:false});
+await cp(src,dst,{recursive:true,errorOnExist:true,force:false,
+  filter:name=>relative(resolve(src),resolve(name)).split('\\').join('/')!=='vtx-env/ride-world.json'});
 for(const file of await readdir(overlays))await cp(join(overlays,file),join(dst,file),{errorOnExist:true,force:false});
 await Promise.all([
  writeFile(join(dst,'index.html'),html),

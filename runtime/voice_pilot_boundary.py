@@ -1,0 +1,263 @@
+"""Strict Meridian Mobile voice pilot. Never give the model HTTP credentials or tools."""
+import asyncio
+from dataclasses import dataclass
+import hmac
+import json
+import math
+import secrets
+import time
+
+from fastapi.responses import JSONResponse
+
+PREFIX = "/api/voice-seat"
+HOST_PATHS = {PREFIX + "/turn", PREFIX + "/proposal"}
+OWNER_PATHS = {PREFIX + "/arm", PREFIX + "/approve", PREFIX + "/disarm"}
+CONTROL_LIMITS = {"collective": (0.0, 1.0), "pitch": (-1.0, 1.0),
+                  "roll": (-1.0, 1.0), "yaw": (-1.0, 1.0)}
+SCALARS = ("t_s", "airspeed_m_s", "radar_altimeter_m", "generator_kw", "buffer_kw",
+           "buffer_soc", "power_unmet_kw")
+VECTORS = {"velocity_body_m_s": 3, "fan_rpm": 4, "pod_tilt_deg": 4, "leg_extension_m": 4,
+           "aileron_deg": 2, "flap_deg": 2, "canard_pitch_deg": 2, "canard_fold_deg": 2,
+           "fuel_kg": 2}
+STRUCTURES = {"attitude_deg": ("roll", "pitch", "yaw"), "body_rates_deg_s": ("p", "q", "r")}
+LAMPS = {"IMPACT", "POWER_LIMITED", "FUEL_EXHAUSTED", "HARD_LANDING",
+         "COMMAND_LEASE_EXPIRED", "LOW_FUEL", "LOW_BATTERY"}
+MODES = {"off", "rate_damping", "attitude", "attitude_vs"}
+BODY_LIMIT = 4096
+TTL = 12.0
+
+
+class Refused(Exception):
+    pass
+
+
+def number(x):
+    return type(x) in (int, float) and -1e9 <= x <= 1e9 and math.isfinite(x)
+
+
+def project(sample):
+    """Construct every field from typed flight instruments, not redaction of raw state."""
+    if not isinstance(sample, dict) or not number(sample.get("t_s")):
+        raise Refused()
+    out = {key: sample[key] for key in SCALARS if number(sample.get(key))}
+    for key, length in VECTORS.items():
+        v = sample.get(key)
+        if isinstance(v, list) and len(v) == length and all(number(vv) for vv in v):
+            out[key] = list(v)
+    for key, components in STRUCTURES.items():
+        v = sample.get(key)
+        if isinstance(v, dict) and all(number(v.get(k)) for k in components):
+            out[key] = {k: v[k] for k in components}
+    if type(sample.get("weight_on_wheels")) is bool:
+        out["weight_on_wheels"] = sample["weight_on_wheels"]
+    value = sample.get("stability_mode")
+    if type(value) is str and value in MODES:
+        out["stability_mode"] = value
+    values = sample.get("warning_lamps")
+    if isinstance(values, list):
+        out["warning_lamps"] = sorted({v for v in values if type(v) is str and v in LAMPS})
+    return out
+
+
+def strict_json(body):
+    def unique(pairs):
+        obj = {}
+        for k, v in pairs:
+            if k in obj:
+                raise Refused()
+            obj[k] = v
+        return obj
+
+    def reject(_):
+        raise Refused()
+
+    try:
+        value = json.loads(body, object_pairs_hook=unique, parse_constant=reject)
+    except (UnicodeError, ValueError, TypeError, RecursionError):
+        raise Refused() from None
+    if type(value) is not dict:
+        raise Refused()
+    return value
+
+
+def checked_controls(raw):
+    if type(raw) is not dict or not raw.keys() <= CONTROL_LIMITS.keys():
+        raise Refused()
+    for name, value in raw.items():
+        lower, upper = CONTROL_LIMITS[name]
+        if not number(value) or not lower <= value <= upper:
+            raise Refused()
+    return {k: float(v) for k, v in raw.items()}
+
+
+@dataclass
+class Turn:
+    id: str
+    seat: tuple
+    revision: tuple
+    observation_id: int
+    expires: float
+    controls: dict | None = None
+
+
+class VoiceBoundary:
+    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic):
+        if not owner_token or not voice_host_token or owner_token == voice_host_token:
+            raise ValueError("Separate owner and voice host credentials are required")
+        self.backend, self.clock = backend, clock
+        self.owner_auth = b"Bearer " + owner_token.encode("ascii")
+        self.host_auth = b"Bearer " + voice_host_token.encode("ascii")
+        self.seat = self.turn = None
+        self.lock = asyncio.Lock()
+
+    def bound(self):
+        state = self.backend.state()
+        valid = state["active"] is True and state["phantom"] is True and state["authority"] == "colin"
+        seat = (state["run_id"], state["epoch"], state["owner"])
+        revision = (state["clock_epoch"], state["action_sequence"])
+        return valid, seat, revision, state
+
+    def usable(self, turn=None):
+        valid, seat, revision, state = self.bound()
+        if not valid or seat != self.seat or state["paused"] is not False or state["pending"] is not None:
+            raise Refused()
+        if turn and (turn.seat != seat or turn.revision != revision or self.clock() >= turn.expires):
+            raise Refused()
+        return seat, revision
+
+    def consume(self, supplied):
+        turn, self.turn = self.turn, None
+        if not turn or type(supplied) is not str or not hmac.compare_digest(supplied.encode(), turn.id.encode()):
+            raise Refused()
+        self.usable(turn)
+        return turn
+
+    async def call(self, path, body):
+        async with self.lock:
+            if path == PREFIX + "/arm":
+                valid, seat, _, state = self.bound()
+                if body or not valid or state["paused"] is not True or seat[2] is not None or state["pending"] is not None:
+                    raise Refused()
+                self.turn = self.seat = None
+                name = "meridian-voice-" + secrets.token_hex(12)
+                await self.backend.arm(seat[0], seat[1], name)
+                valid, current, _, state = self.bound()
+                if not valid or current != (seat[0], seat[1] + 1, name) or state["paused"] is not True:
+                    raise Refused()
+                self.seat = current
+                return {"armed": True, "paused": True}
+            if path == PREFIX + "/disarm":
+                if body:
+                    raise Refused()
+                seat, self.seat, self.turn = self.seat, None, None
+                if seat and self.bound()[1] == seat:
+                    await self.backend.manual(seat[0])
+                return {"armed": False}
+            if path == PREFIX + "/turn":
+                self.turn = None
+                text = body.get("voice_transcript")
+                if set(body) != {"voice_transcript"} or type(text) is not str or not 1 <= len(text.strip()) <= 480:
+                    raise Refused()
+                seat, revision = self.usable()
+                sample = self.backend.observe()
+                if type(sample.get("observation_id")) is not int or self.usable() != (seat, revision):
+                    raise Refused()
+                instruments = project(sample)
+                self.turn = Turn(secrets.token_hex(24), seat, revision, sample["observation_id"], self.clock() + TTL)
+                # Host keeps ticket private. Only model_input is passed to the model.
+                return {"ticket": self.turn.id, "model_input": {"instruments": instruments, "voice_transcript": text.strip()}}
+            if path == PREFIX + "/proposal":
+                t = self.consume(body.get("ticket"))
+                if set(body) != {"ticket", "controls"} or t.controls is not None:
+                    raise Refused()
+                controls = checked_controls(body["controls"])
+                if not controls:
+                    return {"proposal": None}
+                # The owner sees exact values and gets a new opaque approval ticket.
+                t.id, t.controls = secrets.token_hex(24), controls
+                self.turn = t
+                return {"proposal": dict(controls), "approval_ticket": t.id, "expires_in_s": max(0, t.expires - self.clock())}
+            if path == PREFIX + "/approve":
+                t = self.consume(body.get("approval_ticket"))
+                if set(body) != {"approval_ticket", "controls"} or not t.controls or checked_controls(body["controls"]) != t.controls:
+                    raise Refused()
+                # Synchronous check-and-submit: no await between recheck and stock admission.
+                self.usable(t)
+                self.backend.submit(t.seat, t.observation_id, t.controls)
+                return {"accepted": True}
+            raise Refused()
+
+    def wrap(self, inner):
+        async def response(scope, receive, send, data, status):
+            await JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})(scope, receive, send)
+
+        async def app(scope, receive, send):
+            headers = [v for k, v in scope.get("headers", []) if k.lower() == b"authorization"]
+            host = any(hmac.compare_digest(v, self.host_auth) for v in headers)
+            owner = len(headers) == 1 and hmac.compare_digest(headers[0], self.owner_auth)
+            path = scope.get("path", "")
+            normalized = path.rstrip("/")
+            # Legacy pilot routes are not mounted as alternatives in a strict session.
+            legacy = (normalized.startswith("/api/pilot/") or normalized in {"/api/pilot", "/api/objective", "/mcp"}
+                      or path.startswith("/mcp/")) and normalized != "/api/pilot/status"
+            boundary_path = path == PREFIX or path.startswith(PREFIX + "/")
+            if scope["type"] == "websocket" and (host or legacy or boundary_path):
+                return await send({"type": "websocket.close", "code": 1008})
+            if scope["type"] != "http":
+                return await inner(scope, receive, send)
+            if legacy or host or boundary_path:
+                authorized = (scope.get("method") == "POST" and not scope.get("query_string") and
+                              ((host and len(headers) == 1 and path in HOST_PATHS) or
+                               (owner and path in OWNER_PATHS)))
+                if not authorized:
+                    return await response(scope, receive, send, {"error": "Outside voice pilot boundary"}, 403)
+                try:
+                    chunks = bytearray()
+                    more = True
+                    while more:
+                        message = await receive()
+                        if message["type"] != "http.request":
+                            raise Refused()
+                        chunks.extend(message.get("body", b""))
+                        if len(chunks) > BODY_LIMIT:
+                            raise Refused()
+                        more = message.get("more_body", False)
+                    data = await self.call(path, strict_json(chunks))
+                except Exception:
+                    # Never give the voice host an internal exception, game state or URL.
+                    return await response(scope, receive, send, {"error": "Voice operation refused"}, 409)
+                return await response(scope, receive, send, data, 200)
+            await inner(scope, receive, send)
+        return app
+
+
+class MeridianAdapter:
+    """Bind to stock ECU admission. This object and its credentials stay server-side."""
+    def __init__(self, simulator):
+        self.srv = simulator
+
+    def state(self):
+        lab = self.srv.get_lab()
+        aircraft = getattr(lab, "aircraft", None)
+        return {"active": lab.active, "paused": lab.paused, "authority": lab.authority,
+                "run_id": lab.run_id, "epoch": lab.pilot_epoch, "owner": lab.pilot_owner, "pending": lab.pending_pilot,
+                "clock_epoch": lab.clock_epoch, "action_sequence": lab.action_sequence,
+                "phantom": getattr(aircraft, "airframe_variant", None) == "phantom-a10d"}
+
+    async def arm(self, run, epoch, name):
+        await self.srv.pilot_handover({"run_id": run, "expected_epoch": epoch, "pilot_id": name})
+
+    async def manual(self, run):
+        await self.srv.operator({"run_id": run, "authority": "manual", "paused": True})
+
+    def observe(self):
+        return self.srv.get_lab().sensor_observation()
+
+    def submit(self, seat, observation_id, controls):
+        run, epoch, owner = seat
+        body = {"schema": "phantom-fbw-1", "authority": "colin", "expected_run_id": run,
+                "pilot_run_id": run, "pilot_epoch": epoch, "pilot_id": owner, "observation_id": observation_id,
+                "reason": "Owner-approved voice setpoint", **controls}
+        action = self.srv.parse_action(body)
+        result = self.srv.get_lab().accept_action(action)
+        self.srv._record_accepted_action(body, result)

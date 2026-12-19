@@ -28,6 +28,8 @@ Original captures from 18 December. The tablet could still explore scenery after
 
 ## Live piloting
 
+Choose [Vercel Sandbox or Azure for hosting](docs/HOSTING-AND-MODEL-CONNECTIONS.md). The OpenAI API is a separate model-provider connection. The [strict voice pilot](docs/STRICT-VOICE-PILOT.md) is currently a local test profile.
+
 - **Phantom A10-D:** An earlier AI pilot took off, climbed and banked while Steve watched the live phone view and called manoeuvres. A later parked check separately verified canard movement at zero thrust.
 - **Ricochet RC-01 with Hydrofoil Skis:** Steve watched the tablet and guided the AI pilot by voice through Lantern Marina. The simulator confirmed the handover, rudder movement, forward thrust and reverse. The hosting window expired before the full-throttle open-water test. The moored Ricochet image below is from a separate inspection, not a still from that run.
 

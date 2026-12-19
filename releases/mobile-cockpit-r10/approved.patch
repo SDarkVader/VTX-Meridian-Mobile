@@ -1,0 +1,647 @@
+--- a/app.js
++++ b/app.js
+@@ -252,8 +252,8 @@
+ import {createCockpitRadio} from './vtx-env/cockpit-radio.js';
+ const quality=resolveQuality({mobile:true,search:'?quality=low&tm=neutral'});scene.userData.quality=quality.name;
+ const drawDue=createFrameGate(1000/30);
+-// On phones keep retained-flight actions and indicator bar directly below the flight view.
+-if (innerWidth <= 800) {
++// Dedicated Mobile page: keep the instruments after the view at all widths.
++{
+  document.querySelector('header').after($('retry-bar'));
+  $('viewport').after(document.querySelector('footer'));
+ }
+@@ -1792,14 +1792,41 @@
+  };
+ }
+ async function openPocketWorld(){
+- const view=await api('/api/view');
+- if(!view?.environment?.displayed_world_sha256)throw Error('Waiting for the live Meridian scene. Reload when the solver is ready.');
+- const w=await api('/api/world');
+- if(!worldMatches(w,view.environment))throw Error('The viewer and live solver are on different worlds. Reload the matching preview.');
+- return {view,w};
+-}
+-openPocketWorld().then(({view,w})=>{if(!last?.active&&Array.isArray(w.default_departure)&&w.default_departure.length===2){departure=[...w.default_departure];$('dep').value=departure.join(', ');}buildWorld(w);updateView(view);connect();let helm;try{helm=sessionStorage.getItem('vtx-helm');}catch{}if(w.environment===HARPIE_WORLD)void harpieControls.recover().then(view=>{if(view)showHarpie(view);else if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>toast(error.message));else if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>{
+- $('loading').textContent='Mobile scene not loaded: '+error.message;
++ const el=document.documentElement;
++ el.dataset.pocketScene='loading';
++ const attemptDelays=[0,400,1000,2200];
++ async function getWorldData(path) {
++   let response;
++   try {response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(8000)});}
++   catch(error){if(error.name==='TypeError'||error.name==='TimeoutError'||error.name==='AbortError')throw Object.assign(new Error('Connection interrupted'),{retryable:true});throw error;}
++   if(response.status===401||response.status===403)throw Object.assign(new Error('This preview needs a new sign-in'),{signIn:true});
++   if(!response.ok)throw Object.assign(new Error('Preview returned HTTP '+response.status),{retryable:response.status===408||response.status===429||response.status>=500});
++   return response.json();
++ }
++ for(let i=0;i<attemptDelays.length;i++){
++   if(attemptDelays[i]) {
++     $('loading').textContent='Reconnecting to Meridian…';
++     await new Promise(resolve=>setTimeout(resolve,attemptDelays[i]));
++   }
++   try{
++     const view=await getWorldData('/api/view');
++     if(!view?.environment?.displayed_world_sha256)throw Object.assign(new Error('Waiting for the verified Meridian scene'),{retryable:true});
++     const w=await getWorldData('/api/world');
++     if(!worldMatches(w,view.environment))throw Error('The preview and solver report different worlds');
++     return {view,w};
++   }catch(error){if(!error.retryable||i===attemptDelays.length-1)throw error;}
++ }
++}
++openPocketWorld().then(({view,w})=>{if(!last?.active&&Array.isArray(w.default_departure)&&w.default_departure.length===2){departure=[...w.default_departure];$('dep').value=departure.join(', ');}buildWorld(w);updateView(view);document.documentElement.dataset.pocketScene="ready";connect();let helm;try{helm=sessionStorage.getItem('vtx-helm');}catch{}if(w.environment===HARPIE_WORLD)void harpieControls.recover().then(view=>{if(view)showHarpie(view);else if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>toast(error.message));else if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>{
++ document.documentElement.dataset.pocketScene='unavailable';
++ console.error('Meridian startup failure',error.message,error.stack);
++ const loading=$('loading');
++ loading.replaceChildren(document.createTextNode('Mobile scene not loaded: '+error.message+' '));
++ const retry=document.createElement(error.signIn?'a':'button');
++ retry.textContent=error.signIn?'Sign in':'Retry scene';
++ if(error.signIn)retry.href='/login';
++ else {retry.type='button';retry.onclick=()=>location.reload();}
++ loading.append(retry);
+  $('view-sync').textContent='NO VERIFIED SCENE';
+ });
+ const q=new THREE.Quaternion(),pos=new THREE.Vector3(),cameraTarget=new THREE.Vector3();
+--- a/phantom-controls.js
++++ b/phantom-controls.js
+@@ -36,17 +36,91 @@
+ import {renderReadout} from './phantom-readouts.js?v=1';
+ import {createPatchQueue, editArrayCommand} from './phantom-command-queue.js?v=1';
+ import {addSliderScale} from './slider-scale.js?v=1';
++function pocketRangeScale(input) {
++  const min=Number(input.min),max=Number(input.max);
++  if(!Number.isFinite(min)||!Number.isFinite(max)||max<=min)return;
++  const doc=input.ownerDocument;
++  const scale=doc.createElement('span');
++  scale.className='slider-scale pocket-slider-scale';
++  scale.setAttribute('aria-hidden','true');
++  const positiveUnit=min===0&&max===1, signedUnit=min===-1&&max===1;
++  const crosses=min<0&&max>0;
++  let points=Array.from({length:5},(_,i)=>min+i*(max-min)/4);
++  if(crosses){
++    const middle=points.findIndex((x,i)=>i>0&&i<4&&Math.abs(x)===Math.min(...points.slice(1,4).map(Math.abs)));
++    if(middle>=0)points[middle]=0;
++  }
++  for(const value of points.sort((a,b)=>a-b)){
++    const tick=doc.createElement('span');
++    tick.style.left=(100*(value-min)/(max-min))+'%';
++    const num=Number(value.toFixed(2));
++    tick.textContent=positiveUnit?Math.round(value*100)+'%':String(num);
++    if(num===0)tick.className='pocket-zero-mark';
++    if(signedUnit&&num===0)input.dataset.neutral='zero';
++    scale.append(tick);
++  }
++  input.after(scale);
++}
++function pocketSnapNeutral(input) {
++  const min=Number(input.min),max=Number(input.max),step=Number(input.step);
++  if(!(min<0&&max>0&&step>0))return;
++  const steps=-min/step;
++  if(Math.abs(steps-Math.round(steps))>1e-6)return;
++  const tolerance=min===-1&&max===1?.04:Math.min(.20,.02*Math.max(-min,max));
++  const n=Number(input.value);
++  if(n!==0&&Math.abs(n)<=tolerance+1e-9)input.value='0';
++}
+ const FIELDS=[['collective',0,1,0.01,0],['vertical_speed_m_s',-3,3,0.1,0],['pitch',-1,1,0.02,0],['roll',-1,1,0.02,0],['yaw',-1,1,0.02,0],['engine',0,1,0.05,1]];
+ export function createPhantomPanel({api,toast,canControl=()=>true}){
+   let dirty=false,beat=0,pending=false,lastView=null,engaged=false,engagedRun,voiceReason=null,pendingVoice=null; let vtol=true,legsExtended=true,brakes=true,wing=false,can=false,airbrake=false;
+   let accepted, rejected=false;
+   const patchQueue=createPatchQueue();
++  const pocket=document.body.classList.contains('vtx-pocket');
++  let liftRevision=0;
++  function dropLiftConflicts(patch) {
++    if(!pocket)return;
++    if(['airbrake','stability_mode','collective','vertical_speed_m_s'].some(field=>field in patch))liftRevision++;
++    if('airbrake' in patch||'stability_mode' in patch)patchQueue.discard(['collective','vertical_speed_m_s']);
++    else if('collective' in patch)patchQueue.discard(['vertical_speed_m_s']);
++    else if('vertical_speed_m_s' in patch)patchQueue.discard(['collective']);
++  }
+   const optimisticFields=new Set();
+   function engage(){if(!engaged){engaged=true;engagedRun=lastView?.run_id;toast?.('Phantom panel has taken manual control');}}
+-  function disengage(){engaged=false;engagedRun=undefined;patchQueue.clear();optimisticFields.clear();dirty=false;accepted=undefined;rejected=false;}
++  function disengage(){if(pocket)setAdvanced(false);engaged=false;engagedRun=undefined;patchQueue.clear();optimisticFields.clear();dirty=false;accepted=undefined;rejected=false;}
++  function setAdvanced(open){
++    el.dataset.pocketAdvanced=String(open);
++    const button=el.querySelector('#ph-take');
++    button.setAttribute('aria-expanded',String(open));
++    button.setAttribute('aria-controls','pocket-phantom-expanded');
++    button.textContent=open?'Release manual control':'Take manual control';
++    if(open)requestAnimationFrame(()=>{
++      const dock=el.closest('#right-dock'),extended=el.querySelector('#pocket-phantom-expanded');
++      if(!dock||!extended||el.dataset.pocketAdvanced!=='true')return;
++      const overshoot=extended.getBoundingClientRect().top+64-dock.getBoundingClientRect().bottom;
++      if(overshoot>0)dock.scrollTop+=overshoot;
++    });
++
++  }
++  let takeoverRequest=null;
++  async function takePocketControls(){
++    const v=lastView;
++    if(!canControl()||!v?.active||v.paused||takeoverRequest)return;
++    if(v.authority==='colin'){
++      const request={run:v.run_id,done:false,until:performance.now()+8000};
++      takeoverRequest=request;
++      try{
++        await api('/api/operator',{authority:'manual',run_id:v.run_id});
++        if(takeoverRequest===request)request.done=true;
++      }catch(error){if(takeoverRequest===request)takeoverRequest=null;toast?.(error.message);}
++      return;
++    }
++    if(!cockpitAvailable())return;
++    if(el.dataset.pocketAdvanced==='true'){disengage();return;}
++    engage();setAdvanced(true);
++  }
+   function cockpitAvailable(){return canControl()&&lastView?.active&&!lastView.paused&&lastView.authority==='manual';}
+   const cmd={schema:'phantom-fbw-1',engine:1,collective:0,vertical_speed_m_s:0,pitch:0,roll:0,yaw:0,stability_mode:'attitude'};
+-  function queuePatch(patch){if(!canControl()||!lastView?.active||lastView.authority!=='manual'){toast?.('Manual flight controls are unavailable.');return false;}engage();Object.assign(cmd,structuredClone(patch));for(const field of Object.keys(patch))optimisticFields.add(field);patchQueue.add(patch);dirty=patchQueue.dirty;return true;}
++  function queuePatch(patch){if(!canControl()||!lastView?.active||lastView.authority!=='manual'){toast?.('Manual flight controls are unavailable.');return false;}engage();Object.assign(cmd,structuredClone(patch));for(const field of Object.keys(patch))optimisticFields.add(field);dropLiftConflicts(patch);patchQueue.add(patch);dirty=patchQueue.dirty;return true;}
+   function changedArray(field,index,value,count){return editArrayCommand(optimisticFields.has(field)?cmd[field]:undefined,lastView?.rendering_truth?.command?.[field],index,value,count);}
+   let surfaceControls, steerInput;
+   let el=document.getElementById('phantom-panel');
+@@ -86,13 +160,49 @@
+       const out=document.createElement('output'); out.dataset.roField=key; out.dataset.unit=unit; row.appendChild(out); surfaceControls.appendChild(row);}
+     const note=document.createElement('p'); note.textContent='Wheel steering uses yaw while on the ground. DRS and booster vectoring follow pitch demand; rudder follows yaw demand.'; surfaceControls.appendChild(note);
+     const s=el.querySelector('#ph-sliders');
+-    for(const [k,lo,hi,st,v] of FIELDS){const l=document.createElement('label');l.style.display='block';l.innerHTML=`${k} <output>${v}</output><input type=range min=${lo} max=${hi} step=${st} value=${v} style="width:100%"><meter min=${lo} max=${hi} value=${v} style="width:100%" data-live-meter="${k}" aria-label="${k} command in effect"></meter>`;
++    for(const [k,lo,hi,st,v] of FIELDS){if(pocket&&k==='vertical_speed_m_s')continue;const l=document.createElement('label');l.style.display='block';l.innerHTML=`${pocket&&k==='engine'?'Engine power':pocket&&k==='collective'?'Collective':k} <output>${v}</output><input type=range min=${lo} max=${hi} step=${st} value=${v} style="width:100%"><meter min=${lo} max=${hi} value=${v} style="width:100%" data-live-meter="${k}" aria-label="${k} command in effect"></meter>`;
+       const i=l.querySelector('input'),o=l.querySelector('output');i.dataset.liveField=k;i.oninput=()=>{o.value=i.value;queuePatch({[k]:+i.value});};s.appendChild(l);}
+     for(const [side,index] of [['Left',0],['Right',1]]){const l=document.createElement('label');l.style.display='block';l.title=`Front ${side.toLowerCase()} surface (canard pitch), degrees`;l.innerHTML=`Front ${side[0]} surface <output>0</output><input type=range min=-20 max=25 step=1 value=0 style="width:100%"><meter min=-20 max=25 value=0 style="width:100%" data-live-meter="canard_pitch_deg" data-live-index="${index}" aria-label="Front ${side.toLowerCase()} surface actual position"></meter>`;
+       const i=l.querySelector('input'),o=l.querySelector('output');i.dataset.liveField='canard_pitch_deg';i.dataset.liveIndex=index;i.oninput=()=>{o.value=i.value;queuePatch({canard_pitch_deg:changedArray('canard_pitch_deg',index,+i.value,2)});};s.appendChild(l);}
+-    for(const input of el.querySelectorAll('input[type=range]'))addSliderScale(input);
+-    el.querySelector('#ph-mode').onchange=e=>queuePatch({stability_mode:e.target.value});
+-    el.querySelector('#ph-take').onclick=()=>{if(engaged)disengage();else engage();};
++    if(document.body.classList.contains('pocket-mobile-watch')){
++      const label=document.createElement('label');
++      label.style.display='block';
++      label.innerHTML='Rear boost (both) <output>0</output><input aria-label="Rear boost (both)" type="range" min="0" max="1" step="0.01" value="0" style="width:100%">';
++      const input=label.querySelector('input'), output=label.querySelector('output');
++      input.id='ph-mobile-boost-both';
++      input.oninput=()=>{
++        const value=Number(input.value);
++        output.value=value.toFixed(2);
++        queuePatch({booster_throttle:[value,value]});
++      };
++      const firstAdvanced=s.querySelector('[data-live-field="canard_pitch_deg"]')?.closest('label');
++      if(firstAdvanced)firstAdvanced.before(label);else s.append(label);
++    }
++    for(const input of el.querySelectorAll('input[type=range]')){
++      if(pocket){
++        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});
++        pocketRangeScale(input);
++      }else addSliderScale(input);
++    }
++    const modeSelector=el.querySelector('#ph-mode');
++    if(pocket)modeSelector.closest('label').hidden=true;
++    modeSelector.onchange=e=>queuePatch({stability_mode:e.target.value});
++    if(pocket){
++      const expanded=document.createElement('div');
++      expanded.id='pocket-phantom-expanded';
++      const advanceIds=['ph-feedback','ph-surface-controls','ph-mode','ph-voice','ph-say','ph-voice-log','ph-state'];
++      for(const id of advanceIds){
++        const node=el.querySelector('#'+id);
++        if(node)expanded.append(id==='ph-mode'?node.closest('label'):node);
++      }
++      const advanced=document.createElement('div');advanced.className='pocket-advanced-axes';
++      for(const input of s.querySelectorAll('[data-live-index]'))advanced.append(input.closest('label'));
++      expanded.prepend(advanced);
++      const take=el.querySelector('#ph-take');
++      s.after(take,expanded);
++      setAdvanced(false);
++    }
++    el.querySelector('#ph-take').onclick=()=>{if(pocket)takePocketControls();else if(engaged)disengage();else engage();};
+     el.querySelector('#ph-gear').onclick=e=>{vtol=!vtol;queuePatch({pod_tilt_deg:Array(4).fill(vtol?90:0)});e.target.textContent='Pods / wheels: '+(vtol?'90°':'0°');};
+     el.querySelector('#ph-legs').onclick=e=>{legsExtended=!legsExtended;queuePatch({leg_extension_m:Array(4).fill(legsExtended?.52:0)});e.target.textContent='Legs: '+(legsExtended?'extended':'retracted');};
+     el.querySelector('#ph-brake').onclick=e=>{brakes=!brakes;queuePatch({brake:Array(4).fill(brakes?1:0)});e.target.textContent='Brakes '+(brakes?'on':'off');};
+@@ -108,7 +218,7 @@
+     el.querySelector('#ph-airbrake').onclick=e=>{airbrake=!airbrake;queuePatch({airbrake:airbrake?'on':'off'});e.target.textContent=airbrake?'Air-brake ON: release':'Air-brake: engage';};
+     // ---- voice pilot: patches this same cmd (same run and authority rules as the sliders)
+     const vlog=el.querySelector('#ph-voice-log');
+-    const syncUi=()=>{for(const l of s.children){const k=l.firstChild.textContent.trim();if(k in cmd){l.querySelector('input').value=cmd[k];l.querySelector('output').value=cmd[k];}}
++    const syncUi=()=>{for(const l of s.children){const k=l.querySelector('input')?.dataset.liveField;if(k in cmd && !Array.isArray(cmd[k])){l.querySelector('input').value=cmd[k];l.querySelector('output').value=cmd[k];}}
+       el.querySelector('#ph-mode').value=cmd.stability_mode;
+       if(cmd.brake){brakes=cmd.brake[0]>0.5;el.querySelector('#ph-brake').textContent='Brakes '+(brakes?'on':'off');}
+       if(cmd.wing==='deploy'||cmd.wing==='stow'){wing=cmd.wing==='deploy';el.querySelector('#ph-wing').textContent=wingActionLabel(wing);}
+@@ -153,9 +263,9 @@
+     const say=el.querySelector('#ph-say');say.onkeydown=e=>{if(e.key==='Enter'&&say.value.trim()){hear(say.value.trim(),'text');say.value='';}e.stopPropagation();};   // typed fallback / tests: __phantomVoice('boost 50 percent')
+   }
+   setInterval(async()=>{const v=lastView;beat++;if(!canControl()||!heartbeatDue({engaged,pending,view:v,dirty,beat,engagedRun}))return;
+-    const ticket=patchQueue.take();dirty=patchQueue.dirty;pending=true;try{const response=await api('/api/action',{schema:'phantom-fbw-1',...ticket.patch,authority:'manual',expected_run_id:v.run_id,observation_id:v.observation.observation_id,reason:voiceReason||'Manual Phantom operator controls'});voiceReason=null;
++    const ticket=patchQueue.take(),submittedLiftRevision=liftRevision;dirty=patchQueue.dirty;pending=true;try{const response=await api('/api/action',{schema:'phantom-fbw-1',...ticket.patch,authority:'manual',expected_run_id:v.run_id,observation_id:v.observation.observation_id,reason:voiceReason||'Manual Phantom operator controls'});voiceReason=null;
+       if(engaged&&engagedRun===v.run_id){accepted=response;rejected=false;}}
+-    catch(e){if(engaged&&engagedRun===v.run_id){patchQueue.retry(ticket);dirty=patchQueue.dirty;rejected=true;}toast(e.message);}finally{pending=false;}},100);
++    catch(e){if(engaged&&engagedRun===v.run_id){if(pocket&&submittedLiftRevision!==liftRevision){delete ticket.patch.collective;delete ticket.patch.vertical_speed_m_s;}patchQueue.retry(ticket);dirty=patchQueue.dirty;rejected=true;}toast(e.message);}finally{pending=false;}},100);
+   return {
+     disengage,
+     cockpitStatus(){
+@@ -163,6 +273,7 @@
+       return {available:!!cockpitAvailable(),engaged,waiting:dirty||pending||awaiting,rejected};
+     },
+     toggleCockpitControl(){
++      if(pocket){takePocketControls();return;}
+       if(cockpitAvailable()){if(engaged)disengage();else engage();}
+     },
+     cockpitAirbrake(){
+@@ -181,6 +292,16 @@
+     show(on){el.style.display=on?'block':'none';},
+     update(v){if(!engaged&&v.observation){const o=v.observation;if(Array.isArray(o.pod_tilt_deg)){vtol=o.pod_tilt_deg[0]>45;el.querySelector('#ph-gear').textContent='Pods / wheels: '+(vtol?'90°':'0°');}if(Array.isArray(o.leg_extension_m)){legsExtended=o.leg_extension_m[0]>.26;el.querySelector('#ph-legs').textContent='Legs: '+(legsExtended?'extended':'retracted');}}if(engaged&&engagedRun===undefined)engagedRun=v.run_id;if(engaged&&(!v.active||v.authority!=='manual'||v.run_id!==engagedRun))disengage();lastView=v;const o=v.observation||{},t=v.rendering_truth||{};
+       for(const control of el.querySelectorAll('input,button,select'))control.disabled=!canControl()||(!v.active&&control.id!=='ph-voice'&&control.id!=='ph-say');
++      if(pocket){
++        if(takeoverRequest){
++          if(takeoverRequest.run!==v.run_id||!v.active||v.paused||performance.now()>takeoverRequest.until)takeoverRequest=null;
++          else if(takeoverRequest.done&&cockpitAvailable()){
++            takeoverRequest=null;engage();setAdvanced(true);
++          }
++        }
++        if(!cockpitAvailable()&&el.dataset.pocketAdvanced==='true')setAdvanced(false);
++        el.querySelector('#ph-take').disabled=!canControl()||!v.active||v.paused||!!takeoverRequest||!['manual','colin'].includes(v.authority);
++      }
+       if(t.command){
+         for(const field of optimisticFields)if(JSON.stringify(t.command[field])===JSON.stringify(cmd[field]))optimisticFields.delete(field);
+         if(!engaged)for(const key of Object.keys(cmd))if(key!=='schema'&&t.command[key]!=null)cmd[key]=structuredClone(t.command[key]);
+@@ -207,6 +328,14 @@
+       el.querySelector('#ph-aircraft').textContent=(o.configuration?.airframe_variant||'phantom').toUpperCase()+' · LIVE CONTROLS';
+       el.querySelector('#ph-feedback').textContent=['COMMAND: collective '+Number(t.command?.collective||0).toFixed(2)+' · pitch '+Number(t.command?.pitch||0).toFixed(2)+' · roll '+Number(t.command?.roll||0).toFixed(2)+' · yaw '+Number(t.command?.yaw||0).toFixed(2)+' · engine '+Number(t.command?.engine||0).toFixed(2)+' · vertical speed '+Number(t.command?.vertical_speed_m_s||0).toFixed(2),'ACTUAL SURFACES  LEFT / RIGHT','Ailerons  '+pair(o.aileron_deg),'Flaps     '+pair(o.flap_deg),'Canards   '+pair(o.canard_pitch_deg),'Canard fold '+pair(o.canard_fold_deg),'DRS '+fmt(truth.drs_deg)+' · booster vector '+fmt(truth.booster_vector_deg),...(truth.transition_ecu?['ECU air-brake '+truth.transition_ecu.airbrake.toUpperCase()+' · wing-borne '+Number(truth.transition_ecu.wing_borne_weight??0).toFixed(2)+' · wing lift '+Number(truth.transition_ecu.wing_lift_estimate_n??0).toFixed(0)+' N · attitude cmd '+(truth.transition_ecu.attitude_cmd_deg||[]).map(fmt).join(' / ')]:[]),'Rudder '+fmt(truth.rudder_deg),'Wheel steering '+pair(truth.steer_deg),'Wheel speed (rad/s) '+(truth.wheel_rad_s||[]).map(x=>Number(x).toFixed(2)).join(' / '),'Booster spool L/R '+(t.boosters||[]).map(x=>(100*Number(x.spool||0)).toFixed(0)+'%').join(' / '),'Booster thrust L/R '+(t.boosters||[]).map(x=>Number(x.thrust_n||0).toFixed(0)+' N').join(' / '),'Pods '+pair(o.pod_tilt_deg),'Wings '+[o.wing_state?.left||'—',o.wing_state?.right||'—'].join(' / '),'Legs (m) '+(o.leg_extension_m||[]).map(x=>Number(x).toFixed(2)).join(' / ')].join('\n');
+       for(const input of surfaceControls.querySelectorAll('[data-command-field]')){const val=t.command?.[input.dataset.commandField]?.[Number(input.dataset.commandIndex)];if(val!=null&&document.activeElement!==input)input.value=val;}
++      const pairedBoost=el.querySelector('#ph-mobile-boost-both');
++      const boostPair=t.command?.booster_throttle;
++      const boostAwaiting=accepted?.apply_t_s>o.t_s;
++      if(pairedBoost&&!dirty&&!pending&&!boostAwaiting&&document.activeElement!==pairedBoost&&boostPair?.length===2&&boostPair.every(Number.isFinite)){
++        const same=Math.abs(boostPair[0]-boostPair[1])<0.0005;
++        pairedBoost.value=same?boostPair[0]:(boostPair[0]+boostPair[1])/2;
++        pairedBoost.parentElement.querySelector('output').value=same?boostPair[0].toFixed(2):'Split';
++      }
+       const actualFields={aileron_trim_deg:o.aileron_deg,flap_deg:o.flap_deg,canard_pitch_deg:o.canard_pitch_deg,pod_tilt_deg:o.pod_tilt_deg,leg_extension_m:o.leg_extension_m,booster_throttle:(t.boosters||[]).map(x=>x.spool),wheel_drive:t.command?.wheel_drive,brake:t.command?.brake};const commandOnly=['wheel_drive','brake'];
+       for(const item of surfaceControls.querySelectorAll('[data-actual-field]')){const field=item.dataset.actualField,val=actualFields[field]?.[Number(item.dataset.actualIndex)],command=commandOnly.includes(field);renderReadout(item,val,{unit:command?'':field==='leg_extension_m'?' m':field==='booster_throttle'?' spool':'°',title:command?'Command in effect':'Actual position'});}
+       for(const bar of el.querySelectorAll('[data-live-meter]')){const field=bar.dataset.liveMeter;const raw=field==='canard_pitch_deg'?o.canard_pitch_deg:t.command?.[field];const val=bar.dataset.liveIndex!=null?raw?.[Number(bar.dataset.liveIndex)]:raw;if(val!=null&&Number.isFinite(Number(val)))bar.value=Number(val);}
+@@ -216,7 +345,7 @@
+        const ro={rudder:truth.rudder_deg,drs:truth.drs_deg,tvcp:truth.booster_vector_deg,tvcy:truth.booster_vector_yaw_deg,nose:truth.nose_lift_m,susp0:j.pod_FL_susp,susp1:j.pod_FR_susp,steer0:truth.steer_deg?.[0],steer1:truth.steer_deg?.[1],wingl:pct(j.wing_left,1.205),wingr:pct(j.wing_right,1.205),cfl:pct(j.canard_left_fold,Math.PI/2),cfr:pct(j.canard_right_fold,Math.PI/2),ws0:truth.wheel_rad_s?.[0],ws1:truth.wheel_rad_s?.[1],ws2:truth.wheel_rad_s?.[2],ws3:truth.wheel_rad_s?.[3]};
+        for(const item of surfaceControls.querySelectorAll('[data-ro-field]')){const unit=item.dataset.unit;renderReadout(item,ro[item.dataset.roField],{unit,digits:unit===' m'?2:unit==='%'?0:1});}}
+       if(document.activeElement!==steerInput&&t.command?.yaw!=null)steerInput.value=t.command.yaw;
+-      const tb=el.querySelector('#ph-take');if(tb)tb.textContent=engaged?'Release control':'Take control';
++      const tb=el.querySelector('#ph-take');if(tb&&!pocket)tb.textContent=engaged?'Release control':'Take control';
+       el.querySelector('#ph-state').textContent=[!v.active?'Inspection preview: start a mission to enable Phantom controls':engaged?'PANEL ENGAGED: sending manual commands':'panel idle: sends nothing',flapInterlockMessage(truth.flap_interlock),`t ${o.t_s?.toFixed?.(2)} s · ${v.time_scale}× · commands held`,
+         `variant ${o.configuration?.airframe_variant} ${o.configuration?.load_state||''}`,`radar clearance ${cockpitTelemetry(o).altitude} m`,
+         `wing ${JSON.stringify(t.phantom?.wing_state)}`,`lamps ${(o.warning_lamps||[]).join(' ')}`].join('\n');},
+--- a/pocket-compact-header.css
++++ b/pocket-compact-header.css
+@@ -34,13 +34,35 @@
+ header.pocket-compact-header #pocket-mobile-bar > details > summary::-webkit-details-marker {display:none}
+ header.pocket-compact-header #pocket-mobile-bar > #models {font-size:0}
+ header.pocket-compact-header #pocket-mobile-bar > #models::after {content:'Vehicle';font-size:11px}
+-header.pocket-compact-header #pocket-mobile-bar > details[open] {display:contents}
+-header.pocket-compact-header #pocket-mobile-bar > details[open] > summary {grid-area:2/3}
+-header.pocket-compact-header #pocket-mobile-bar > details > :is(#view-tools,#cockpit-look,#pocket-compact-secondary),
++
++header.pocket-compact-header {position:relative;z-index:25}
++body.vtx-pocket header > :is(.brand,.header-actions,.status,.workspace-tabs,.workspace-pages,#environment-switch),
++body.vtx-pocket:not(.pocket-mobile-watch) :is(#view-tools,#cockpit-look,#keyboard-open) {display:none!important}
++header.pocket-compact-header #pocket-compact-info {grid-template-columns:minmax(0,1fr);min-height:19px}
++header.pocket-compact-header #pocket-mobile-bar > details[open] {display:block}
++header.pocket-compact-header #pocket-mobile-bar > details:not([open]) > #pocket-view-panel,
++header.pocket-compact-header #pocket-mobile-bar [hidden] {display:none!important}
++header.pocket-compact-header #pocket-view-panel {
++ position:absolute;inset-block-start:100%;inset-inline-end:8px;z-index:30;
++ width:min(310px,calc(100vw - 16px));max-height:min(44dvh,240px);overflow:auto;
++ padding:8px;box-sizing:border-box;background:#152022;border:1px solid #567277;
++ border-radius:8px;box-shadow:0 8px 20px #0009;
++}
++header.pocket-compact-header #pocket-view-panel :is(#view-tools,#cockpit-look,#pocket-compact-secondary) {
++ display:flex;flex-wrap:wrap;gap:5px;margin:0 0 5px;position:static;translate:none;transform:none;
++}
++header.pocket-compact-header #pocket-view-panel button {font-size:11px;min-height:32px;padding:4px 7px;margin:0}
++header.pocket-compact-header #pocket-view-panel #view-tools > :not(:is(#ride-exterior,#view-top,#zoom-in,#zoom-out,#time-of-day)) {display:none!important}
+ header.pocket-compact-header #pocket-mobile-bar > :is(#cockpit-radio,#phantom-cockpit-take) {grid-column:1/-1}
+-header.pocket-compact-header #pocket-mobile-bar > details:not([open]) > :not(summary),
+-header.pocket-compact-header #pocket-mobile-bar [hidden] {display:none!important}
+-header.pocket-compact-header #pocket-compact-secondary {display:flex;flex-wrap:wrap;gap:5px}
+-header.pocket-compact-header #pocket-compact-secondary :is(.workspace-tabs,.workspace-pages) {display:contents}
+-header.pocket-compact-header #pocket-compact-secondary .status {flex:1 0 100%;margin:3px 0 0}
+-header.pocket-compact-header #pocket-compact-secondary button {font-size:11px;min-height:30px;padding:4px 7px}
++
++/* Preserve the existing stacked handset workspace at all widths on this Mobile-only route. */
++body.vtx-pocket {height:auto;min-height:100svh;overflow:auto}
++body.vtx-pocket main {display:flex;flex:0 0 auto;flex-direction:column;flex-wrap:nowrap;width:100%;height:auto;min-height:0;overflow:visible}
++body.vtx-pocket .cockpit-workspace {flex-direction:column;height:auto;overflow:visible}
++body.vtx-pocket #viewport {width:100%;min-width:100%;height:56svh;min-height:320px;max-height:680px;flex:0 0 auto;order:0}
++body.vtx-pocket .dock-resizer {display:none!important}
++body.vtx-pocket :is(.side-dock-left,.side-dock-right) {width:100%;max-width:none;height:auto;border-left:0;border-right:0;border-top:1px solid var(--line)}
++body.vtx-pocket .side-dock-left {order:2}
++body.vtx-pocket .side-dock-right {order:3}
++body.vtx-pocket footer {order:1;position:relative;bottom:auto;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;min-height:64px;padding:8px 6px;gap:5px}
++body.vtx-pocket footer>div {min-width:0}
+--- a/pocket-compact-header.mjs
++++ b/pocket-compact-header.mjs
+@@ -1,37 +1,22 @@
+-// Separate mobile-only layout candidate. Move the original controls rather than cloning handlers.
++// Meridian Mobile has one header at all viewport sizes. Move original controls; keep their handlers.
+ export function compactMobileHeader(header=document.querySelector('header')){
+  const bar=header?.querySelector('#pocket-mobile-bar');
+- const view=bar?.querySelector(':scope > details');
++ const panel=bar?.querySelector('#pocket-view-panel');
+  const get=id=>document.getElementById(id);
+- const chooser=get('models'),radio=get('game-radio'),status=get('view-sync'),environment=get('environment-switch');
++ const chooser=get('models'),radio=get('game-radio'),status=get('view-sync');
+  const mission=header?.querySelector('[aria-controls="mission-drawer"]');
+- if(!bar||!view||!chooser||!radio||!status||!environment||!mission||bar.dataset.compactMounted)return false;
++ if(!bar||!panel||!chooser||!radio||!status||!mission||bar.dataset.compactMounted)return false;
+  bar.dataset.compactMounted='1';
+- const info=document.createElement('div'),groups=document.createElement('div');
+- info.id='pocket-compact-info';groups.id='pocket-compact-secondary';
+- info.hidden=groups.hidden=true;bar.prepend(info);view.append(groups);
+- const slots=[
+-  [status,info],[environment,info],[chooser,bar],[mission,bar],
+-  [header.querySelector('.workspace-tabs'),groups],[header.querySelector('.workspace-pages'),groups],
+-  [get('cockpit'),groups],[get('camera'),groups],[header.querySelector('.status'),groups],
+- ].filter(([element])=>element).map(([element,to])=>{
+-   const marker=document.createComment('compact header · '+(element.id||element.className));
+-   element.before(marker);return {element,to,marker};
+- });
+- const media=matchMedia(new URLSearchParams(location.search).get('mobile')==='1'?'all':'(max-width: 800px), (pointer: coarse)');
+- function apply(){
+-  const enabled=media.matches;
+-  header.classList.toggle('pocket-compact-header',enabled);
+-  info.hidden=groups.hidden=!enabled;
+-  for(const {element,to,marker} of slots){
+-   if(enabled&&element.parentElement!==to)to.append(element);
+-   if(!enabled&&marker.nextSibling!==element)marker.after(element);
+-  }
+-  if(enabled)status.title=status.textContent;
++ const info=document.createElement('div'),tools=document.createElement('div');
++ info.id='pocket-compact-info';tools.id='pocket-compact-secondary';
++ bar.prepend(info);panel.append(tools);
++ for(const [element,target] of [[status,info],[chooser,bar],[mission,bar],[get('cockpit'),tools],[get('camera'),tools]]){
++   if(element)target.append(element);
+  }
+- new MutationObserver(()=>{if(media.matches)status.title=status.textContent;}).observe(status,{subtree:true,characterData:true,childList:true});
+- media.addEventListener('change',()=>queueMicrotask(apply));
+- apply();return true;
++ header.classList.add('pocket-compact-header');
++ const update=()=>{status.title=status.textContent;};
++ new MutationObserver(update).observe(status,{subtree:true,characterData:true,childList:true});
++ update();return true;
+ }
+ const start=()=>{
+  const h=document.querySelector('header');if(!h||compactMobileHeader(h))return;
+--- a/pocket-mobile.css
++++ b/pocket-mobile.css
+@@ -24,3 +24,115 @@
+ .pocket-mobile-watch #phantom-flight-readouts .pfd-engine {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pocket-mobile-watch #phantom-flight-readouts .pfd-engine > div:has([data-flight="rpm"]) {display:none}
+ .pocket-mobile-watch:has(#phantom-cockpit:not([hidden])) :is(#phantom-view-attitude,#phantom-view-compass,#phantom-viewfinder) {display:none!important}
++
++.pocket-mobile-watch #pocket-phantom-one-tap {
++ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0 8px;
++}
++@media(min-width:560px){
++ .pocket-mobile-watch #pocket-phantom-one-tap {grid-template-columns:repeat(4,minmax(0,1fr))}
++}
++.pocket-mobile-watch #pocket-phantom-one-tap > button {
++ box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;padding:4px;
++ white-space:normal;overflow-wrap:anywhere;
++}
++
++/* Mobile switches vehicles from the Vehicle picker, not a second panel chooser. */
++.pocket-mobile-watch .controls-panel > #vehicle-control-navigation {display:none!important}
++
++/* Pack the one-tap grid edge to edge; the seventh box fills the last slot. */
++.pocket-mobile-watch #pocket-phantom-one-tap {gap:0}
++.pocket-mobile-watch #pocket-phantom-one-tap > button {border-radius:0}
++.pocket-mobile-watch #pocket-phantom-one-tap > button:last-child {grid-column:span 2}
++
++.pocket-mobile-watch #ph-sliders > label:has(#ph-mobile-boost-both) {grid-column:1/-1}
++
++#pocket-view-grip {display:none}
++.pocket-mobile-watch #viewport:has(> #pocket-view-grip) {
++ height:var(--pocket-flight-height,56svh)!important;
++ min-height:max(110px,26svh)!important;
++ max-height:max(180px,78svh)!important;
++}
++.pocket-mobile-watch #pocket-view-grip {
++ position:absolute;z-index:14;bottom:0;left:50%;translate:-50% 0;
++ display:grid;place-items:center;width:112px;height:32px;
++ background:#142629ef;border:1px solid #59777d;border-radius:8px 8px 0 0;
++ cursor:ns-resize;touch-action:none;user-select:none;
++}
++.pocket-mobile-watch #pocket-view-grip::before {
++ content:'';width:38px;height:4px;border-radius:4px;background:#a2c4c8;
++}
++.pocket-mobile-watch #pocket-view-grip:focus-visible {outline:2px solid #b8efdd;outline-offset:-3px}
++
++/* Phantom Mobile: show its actual flight deck directly after the instruments. */
++body.pocket-mobile-watch .side-dock-right:has(> .controls-panel.phantom-active[data-vehicle-controls="aircraft"]) {order:2}
++body.pocket-mobile-watch .cockpit-workspace:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) .side-dock-left {order:3}
++body.pocket-mobile-watch .controls-panel.phantom-active[data-vehicle-controls="aircraft"] {
++  display:block!important;order:2;width:100%;min-width:0;height:auto;overflow:visible;padding:8px;
++}
++body.pocket-mobile-watch .controls-panel.phantom-active[data-vehicle-controls="aircraft"] > :not(#phantom-panel) {display:none!important}
++body.pocket-mobile-watch .controls-panel.phantom-active[data-vehicle-controls="aircraft"] #phantom-panel {width:100%;min-width:0;margin:0}
++body.pocket-mobile-watch .controls-panel.phantom-active[data-vehicle-controls="aircraft"] #ph-sliders {
++  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px;
++}
++
++/* Do not expose a generic flight panel before the Mobile scene is verified. */
++html:not([data-pocket-scene="ready"]) body.vtx-pocket .controls-panel {display:none!important}
++/* A live Phantom has its own panel even when the old Controls drawer is closed. */
++html[data-pocket-scene="ready"] body.pocket-mobile-watch #right-dock.side-dock-right:has(> .controls-panel.phantom-active[data-vehicle-controls="aircraft"]) {display:flex!important}
++html[data-pocket-scene="ready"] body.pocket-mobile-watch .controls-panel.phantom-active[data-vehicle-controls="aircraft"] > #phantom-panel > #pocket-phantom-one-tap {order:0}
++html[data-pocket-scene="ready"] body.pocket-mobile-watch .controls-panel.phantom-active[data-vehicle-controls="aircraft"] > #phantom-panel > #ph-aircraft {order:-1}
++
++.pocket-mobile-watch #ph-sliders > label:has([data-live-field="collective"]) {grid-column:1/-1}
++
++/* Four compact boxes across on the phone, with no vacant grid slots. */
++.pocket-mobile-watch #pocket-phantom-one-tap {grid-template-columns:repeat(4,minmax(0,1fr))}
++.pocket-mobile-watch #pocket-phantom-one-tap > button {min-height:34px;padding:2px 3px}
++.pocket-mobile-watch #pocket-phantom-one-tap > button:last-child {grid-column:span 2}
++
++body.pocket-mobile-watch #phantom-panel label:has(> #ph-mode) {display:none!important}
++
++body.pocket-mobile-watch #phantom-panel:not([data-pocket-advanced="true"]) :is(#ph-surface-controls,#ph-feedback,#ph-state,#ph-voice,#ph-say,#ph-voice-log),
++body.pocket-mobile-watch #phantom-panel:not([data-pocket-advanced="true"]) #ph-sliders > label:has([data-live-index]) {display:none!important}
++
++body.pocket-mobile-watch:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) {
++ height:100dvh;min-height:0;overflow:hidden;
++}
++body.pocket-mobile-watch:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) main,
++body.pocket-mobile-watch:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) #cockpit-workspace {
++ flex:1 1 0%;min-height:0;height:auto;overflow:hidden;
++}
++body.pocket-mobile-watch:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) #viewport:has(> #pocket-view-grip) {
++ max-height:max(110px,calc(100dvh - 220px))!important;
++}
++body.pocket-mobile-watch #cockpit-workspace:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) footer {flex:0 0 auto}
++body.pocket-mobile-watch #right-dock:has(> .controls-panel.phantom-active[data-vehicle-controls="aircraft"]) {
++ flex:1 1 0%;height:auto;min-height:0;overflow:auto;overscroll-behavior:contain;
++}
++body.pocket-mobile-watch #cockpit-workspace:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) #left-dock:not([hidden]) {
++ position:absolute;z-index:16;right:0;bottom:0;max-height:min(46dvh,420px);overflow:auto;overscroll-behavior:contain;
++}
++
++body.pocket-mobile-watch #pocket-phantom-one-tap > button:nth-last-child(-n+2) {grid-column:span 2}
++body.pocket-mobile-watch #phantom-panel > #ph-take {
++ display:block;width:100%;min-height:34px;margin:4px 0 0;padding:2px 3px;border-radius:0;
++}
++body.pocket-mobile-watch #phantom-panel:not([data-pocket-advanced="true"]) #pocket-phantom-expanded {display:none!important}
++body.pocket-mobile-watch #phantom-panel .pocket-advanced-axes {
++ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
++}
++body.pocket-mobile-watch:has(.controls-panel.phantom-active[data-vehicle-controls="aircraft"]) #viewport:has(> #pocket-view-grip) {
++ min-height:100px!important;max-height:max(100px,calc(100dvh - var(--pocket-reserved,370px)))!important;
++}
++body.pocket-mobile-watch #phantom-panel > #pocket-phantom-expanded {order:4;width:100%;min-width:0}
++
++body.pocket-mobile-watch #phantom-panel .pocket-slider-scale .pocket-zero-mark {font-weight:700;color:#d4f66a}
++/* The original scale rules are scoped to basic controls; advanced scales need their own full-width track. */
++body.pocket-mobile-watch #phantom-panel .pocket-advanced-axes .pocket-slider-scale,
++body.pocket-mobile-watch #phantom-panel #ph-surface-controls .pocket-slider-scale {
++ position:relative;display:block;width:100%;height:10px;margin:2px 0;
++}
++body.pocket-mobile-watch #phantom-panel :is(.pocket-advanced-axes,#ph-surface-controls) .pocket-slider-scale > span {
++ position:absolute;top:0;line-height:1;white-space:nowrap;transform:translateX(-50%);font-size:9px;
++}
++body.pocket-mobile-watch #phantom-panel :is(.pocket-advanced-axes,#ph-surface-controls) .pocket-slider-scale > span:first-child {transform:none}
++body.pocket-mobile-watch #phantom-panel :is(.pocket-advanced-axes,#ph-surface-controls) .pocket-slider-scale > span:last-child {transform:translateX(-100%)}
+--- a/pocket-mobile.js
++++ b/pocket-mobile.js
+@@ -1,4 +1,5 @@
+-const mobile=matchMedia(new URLSearchParams(location.search).get('mobile')==='1'?'all':'(max-width: 800px), (pointer: coarse)');
++// This overlay is staged only for Meridian Mobile. A larger viewport is still Mobile.
++const mobile=matchMedia('all');
+ const values={frames:[],rtt:[],packets:[]};
+ const enabled=new URLSearchParams(location.search).get('timing')==='1';
+ let lastFrame=null,lastPacket=null,lastSample=null,missed=0,lastRun=null;
+@@ -60,22 +61,134 @@
+   document.addEventListener('change',e=>{if(e.target?.type==='file')resume();},true);
+   resume();
+ };
++function mountPhantomOneTapControls(){
++  const host=document.querySelector('.controls-panel');
++  if(!host)return;
++  const buttonIds=['ph-brake','ph-gear','ph-legs','ph-wing','ph-canard','ph-airbrake'];
++  function apply(){
++    const panel=host.querySelector('#phantom-panel');
++    const anchor=panel?.querySelector('#ph-sliders');
++    const buttons=buttonIds.map(id=>panel?.querySelector('#'+id));
++    let row=panel?.querySelector('#pocket-phantom-one-tap');
++    if(!anchor||buttons.some(button=>!button))return;
++    if(mobile.matches&&!row){
++      row=document.createElement('div');
++      row.id='pocket-phantom-one-tap';
++      row.setAttribute('role','group');
++      row.setAttribute('aria-label','One-tap Phantom controls');
++      for(const button of buttons){
++        const marker=document.createComment('mobile one-tap '+button.id);
++        button.before(marker);
++        row.append(button);
++        button.pocketOriginalSlot=marker;
++      }
++      anchor.before(row);
++    }else if(!mobile.matches&&row){
++      for(const button of buttons) {
++        button.pocketOriginalSlot.replaceWith(button);
++        delete button.pocketOriginalSlot;
++      }
++      row.remove();
++    }
++  }
++  const measure=()=>{
++    const panel=document.getElementById('phantom-panel'),take=panel?.querySelector('#ph-take'),viewport=document.getElementById('viewport');
++    if(!panel||!take||!viewport||!panel.getClientRects().length)return;
++    const height=el=>el?.getBoundingClientRect().height||0;
++    const fixed=height(document.querySelector('header'))+height(document.querySelector('footer'))+height(document.getElementById('retry-bar'));
++    const controls=take.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+20;
++    const reserve=Math.ceil(fixed+controls)+'px';
++    if(viewport.style.getPropertyValue('--pocket-reserved')!==reserve)viewport.style.setProperty('--pocket-reserved',reserve);
++  };
++  const resize=new ResizeObserver(measure);
++  for(const node of [document.querySelector('header'),document.querySelector('footer'),host])if(node)resize.observe(node);
++  const observe=()=>{
++    apply();
++    const take=host.querySelector('#ph-take'),sliders=host.querySelector('#ph-sliders');
++    if(take)resize.observe(take);
++    if(sliders)resize.observe(sliders);
++    measure();
++  };
++  window.addEventListener('resize',measure);
++  new MutationObserver(observe).observe(host,{childList:true});
++  mobile.addEventListener('change',observe);
++  observe();
++}
+ function p95(a){return a.length?Math.round([...a].sort((x,y)=>x-y)[Math.ceil(.95*a.length)-1]):'–';}
++function mountMobileViewResize() {
++  const viewport=document.getElementById('viewport');
++  if(!viewport||viewport.querySelector('#pocket-view-grip'))return;
++  const grip=document.createElement('div');
++  grip.id='pocket-view-grip';
++  grip.setAttribute('role','separator');
++  grip.setAttribute('aria-orientation','horizontal');
++  grip.setAttribute('aria-label','Resize flight view');
++  grip.setAttribute('aria-controls','viewport');
++  grip.tabIndex=0;
++  viewport.append(grip);
++  let size=null,drag=null;
++  const bounds=()=>{
++    const screen=window.visualViewport?.height??window.innerHeight;
++    const reserved=parseFloat(viewport.style.getPropertyValue('--pocket-reserved'));
++    if(Number.isFinite(reserved))return {min:100,max:Math.round(Math.max(100,Math.min(screen*.78,screen-reserved)))};
++    return {min:Math.round(Math.max(110,screen*.26)),max:Math.round(Math.max(180,screen*.78))};
++  };
++  function boundsAndValue() {
++    const {min,max}=bounds();
++    grip.setAttribute('aria-valuemin',min);
++    grip.setAttribute('aria-valuemax',max);
++    grip.setAttribute('aria-valuenow',Math.max(min,Math.min(max,Math.round(viewport.getBoundingClientRect().height))));
++  }
++  function setHeight(target) {
++    const {min,max}=bounds();
++    size=Math.max(min,Math.min(max,Math.round(target)));
++    viewport.style.setProperty('--pocket-flight-height',size+'px');
++    boundsAndValue();
++  }
++  grip.addEventListener('pointerdown',e=>{
++    if(drag||!e.isPrimary||e.button!==0||!mobile.matches)return;
++    drag={id:e.pointerId,y:e.clientY,height:viewport.getBoundingClientRect().height};
++    grip.setPointerCapture(e.pointerId);
++    e.preventDefault();
++  });
++  grip.addEventListener('pointermove',e=>{
++    if(drag?.id===e.pointerId)setHeight(drag.height+e.clientY-drag.y);
++  });
++  for(const type of ['pointerup','pointercancel','lostpointercapture']){
++    grip.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null;});
++  }
++  grip.addEventListener('keydown',e=>{
++    const height=viewport.getBoundingClientRect().height;
++    const {min,max}=bounds();
++    const value={ArrowUp:height-24,ArrowDown:height+24,Home:min,End:max}[e.key];
++    if(value!==undefined){e.preventDefault();setHeight(value);}
++  });
++  window.addEventListener('resize',()=>{if(mobile.matches&&size!==null)setHeight(size);else boundsAndValue();});
++  new ResizeObserver(boundsAndValue).observe(viewport);
++}
+ function mount(){
++  mountMobileViewResize();
++  mountPhantomOneTapControls();
+   const header=document.querySelector('header'), toolbar=document.getElementById('view-tools'), radio=document.getElementById('game-radio');
+   if(!header||!toolbar||!radio)return;
+   const dock=document.createElement('div'); dock.id='pocket-mobile-bar';dock.hidden=true;
+   const menu=document.createElement('details');const label=document.createElement('summary');
+   label.textContent='View';menu.append(label);dock.append(menu);
++  const panel=document.createElement('div');panel.id='pocket-view-panel';menu.append(panel);
++  document.addEventListener('click',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
++  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;label.focus();}});
++  panel.addEventListener('click',e=>{
++    if(e.target.closest?.('#view-top,#camera,#cockpit,#ride-exterior,#time-of-day'))menu.open=false;
++  });
+   const status=document.getElementById('view-sync');
+   const radioPanel=document.getElementById('cockpit-radio');
+   const look=document.getElementById('cockpit-look'), take=document.getElementById('phantom-cockpit-take');
+   const deck=document.getElementById('phantom-cockpit');
+-  const nodes=[[toolbar,menu],[radio,dock],...(status?[[status,dock]]:[]),...(radioPanel?[[radioPanel,dock]]:[])].map(([node,to])=>{
++  const nodes=[[toolbar,panel],[radio,dock],...(status?[[status,dock]]:[]),...(radioPanel?[[radioPanel,dock]]:[])].map(([node,to])=>{
+     const marker=document.createComment('restore '+node.id);node.before(marker);return {node,to,marker};
+   });
+   header.append(dock);
+-  const cockpitNodes=[[look,menu],[take,dock]].filter(([node])=>node).map(([node,to])=>{
++  const cockpitNodes=[[look,panel],[take,dock]].filter(([node])=>node).map(([node,to])=>{
+     const marker=document.createComment('restore '+node.id);node.before(marker);return {node,to,marker};
+   });
+   function positionCockpitControls(){
