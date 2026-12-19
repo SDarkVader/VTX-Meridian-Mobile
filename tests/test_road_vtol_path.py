@@ -4,8 +4,7 @@ import tempfile
 from vtx.live_server import Laboratory, Mission, parse_action
 from pocket_propulsion_interlock import install_mobile_propulsion_interlock
 
-def main():
-    install_mobile_propulsion_interlock()
+def check(engine_before_geometry):
     with tempfile.TemporaryDirectory(prefix="vtx-mobile-road-gate-") as data:
         lab=Laboratory(data_root=data)
         dep=list(lab.world.default_departure)
@@ -30,8 +29,9 @@ def main():
         send(collective=.73,wheel_drive=[1.]*4,booster_throttle=[1.]*2)
         assert a.fcc.cmd["collective"]==0 and not any(a.fcc.cmd["wheel_drive"]+a.fcc.cmd["booster_throttle"])
         assert sum(s["thrust_n"] for s in a.fan_state)<1 and not a.airborne
-        send(engine=1)
-        assert a.fcc.cmd["engine"]==1 and a.fcc.cmd["collective"]==0
+        if engine_before_geometry:
+            send(engine=1)
+            assert a.fcc.cmd["engine"]==1 and a.fcc.cmd["collective"]==0
         send(leg_extension_m=[.52]*4,pod_tilt_deg=[90.]*4,collective=.73)
         assert a.fcc.cmd["pod_tilt_deg"]==[0.]*4 and a.fcc.cmd["collective"]==0
         step(2)
@@ -42,14 +42,20 @@ def main():
         step(2)
         assert min(abs(a.joint("pod_"+k)[0]) for k in ("FL","FR","RL","RR"))>=math.radians(85)
         assert a.fcc.cmd["collective"]==0
+        if not engine_before_geometry:
+            assert a.fcc.cmd["engine"]==0 and sum(s["thrust_n"] for s in a.fan_state)<1
+            send(engine=1)
+            assert a.fcc.cmd["engine"]==1 and a.fcc.cmd["collective"]==0
         z0=float(a.data.qpos[2])
         send(collective=.84)
         step(4)
         dz=float(a.data.qpos[2])-z0
         assert a.fcc.last["collective_applied"]==.84 and a.airborne and dz>1.5, dz
         assert abs(a.R()[2,0])<math.sin(math.radians(20))
-        print(f"PASS Manual Road → VTOL: early inputs discarded, explicit legs/pods/Collective, climb {dz:.3f} m")
+        print(f"PASS Manual Road → VTOL (Engine On {'before' if engine_before_geometry else 'after'} configuration): early inputs discarded, climb {dz:.3f} m")
         lab.active=False
 
 if __name__=="__main__":
-    main()
+    install_mobile_propulsion_interlock()
+    check(False)
+    check(True)
