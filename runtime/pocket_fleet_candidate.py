@@ -10,6 +10,14 @@ import secrets
 import sys
 from urllib.parse import urlsplit
 
+def assert_inert_boot(lab):
+    """Strict preview starts in stock inspection; never initialize an owner flight."""
+    if (lab.active is not False or lab.authority != "manual" or lab.run_id is not None
+            or lab.mission is not None or lab.pilot_owner is not None
+            or lab.pending_pilot is not None or lab.action_sequence != 0
+            or lab.action_log):
+        raise RuntimeError("Strict preview must start in idle Manual inspection without a flight or input")
+
 def preview_network(sandbox_origin=None, azure_origin=None):
     """Check exact, separate provider origins without changing solver or model selection."""
     local_hosts = ["localhost", "127.0.0.1"]
@@ -162,6 +170,8 @@ def run():
             await stack.enter_async_context(original(app))
             if manager:
                 await stack.enter_async_context(manager.run())
+            if a.strict_voice:
+                assert_inert_boot(lab)
             ready=session/"ready.json"
             fd=os.open(ready,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"w",encoding="utf-8") as out:

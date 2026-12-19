@@ -8,6 +8,7 @@ on:
       - 'runtime/**'
       - 'voice-ui/**'
       - 'tests/**'
+      - 'scripts/start-azure-idle-preview.sh'
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,8 @@ jobs:
         run: |
           python -m py_compile runtime/voice_pilot_boundary.py tests/verify_voice_pilot_local.py
           python -m unittest discover -v -s tests -p test_voice_pilot_boundary.py
+          python -m unittest discover -v -s tests -p test_azure_idle_start.py
+          bash -n scripts/start-azure-idle-preview.sh
       - name: Check hosting separation
         id: hosts
         if: ${{ !cancelled() }}
