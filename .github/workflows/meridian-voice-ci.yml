@@ -1,0 +1,61 @@
+name: Meridian voice boundary CI
+
+on:
+  push:
+    branches: [fix/azure-voice-seat-and-chase-camera]
+    paths:
+      - '.github/workflows/meridian-voice-ci.yml'
+      - 'runtime/**'
+      - 'voice-ui/**'
+      - 'tests/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependencies
+        run: python -m pip install 'fastapi==0.115.12' 'httpx==0.28.1'
+      - name: Check the owner-only voice boundary
+        id: voice
+        run: |
+          python -m py_compile runtime/voice_pilot_boundary.py tests/verify_voice_pilot_local.py
+          python -m unittest discover -v -s tests -p test_voice_pilot_boundary.py
+      - name: Check hosting separation
+        id: hosts
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -v -s tests -p test_preview_connections.py
+      - name: Check handover UI and chase-camera isolation
+        id: viewer
+        if: ${{ !cancelled() }}
+        run: node --test tests/test_voice_seat_ui.mjs tests/test_pocket_chase_camera.mjs
+      - name: Write the test receipt
+        if: ${{ always() }}
+        env:
+          VOICE_RESULT: ${{ steps.voice.outcome }}
+          HOST_RESULT: ${{ steps.hosts.outcome }}
+          VIEWER_RESULT: ${{ steps.viewer.outcome }}
+        run: |
+          {
+            printf '# Meridian voice test receipt\n\n'
+            printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
+            printf '| Gate | Result |\n| --- | --- |\n'
+            printf '| Owner-only voice boundary | %s |\n' "$VOICE_RESULT"
+            printf '| Azure / Vercel isolation | %s |\n' "$HOST_RESULT"
+            printf '| Phone handover UI / chase-camera logic | %s |\n\n' "$VIEWER_RESULT"
+            printf '%s\n' 'Offline checks only. No deployment, Azure startup, model/API calls, live microphone, or actual flight.'
+            printf '%s\n' 'Next live checks: Manual instrument readback, one owner-granted spoken input, immediate takeback, and speech-to-applied timing.'
+          } >> "$GITHUB_STEP_SUMMARY"
