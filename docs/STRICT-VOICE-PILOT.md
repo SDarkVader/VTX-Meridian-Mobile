@@ -1,5 +1,7 @@
 # Strict voice pilot boundary (local, Phantom A10-D)
 
+For the separate Vercel, Azure and OpenAI API choices, see [Hosting and model connections](HOSTING-AND-MODEL-CONNECTIONS.md).
+
 The model receives exactly two data items: typed instruments from its own
 aircraft and the operator's current voice transcript. The trusted voice
 host sends only the nested `model_input` object to the model, in a fresh,
@@ -28,7 +30,7 @@ python /path/to/staged/pocket_fleet_candidate.py --root /path/to/staged \
 ```
 
 This profile binds to loopback. It refuses legacy MCP and remote sandbox
-configuration, does not issue a raw pilot credential, and blocks the old
+configuration (Vercel or Azure), does not issue a raw pilot credential, and blocks the old
 voice macro, decision, and handover endpoints. The normal hand-flown
 Mobile cockpit remains separate. Don't expose this service through a
 reverse proxy in this stage. No Azure or provider changes are included.
