@@ -41,7 +41,9 @@ jobs:
       - name: Check handover UI and chase-camera isolation
         id: viewer
         if: ${{ !cancelled() }}
-        run: node --test tests/test_voice_seat_ui.mjs tests/test_pocket_chase_camera.mjs
+        run: |
+          node tests/test_voice_seat_ui.mjs
+          node tests/test_pocket_chase_camera.mjs
       - name: Write the test receipt
         if: ${{ always() }}
         env:
