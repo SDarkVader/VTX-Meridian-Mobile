@@ -202,7 +202,8 @@ def run():
         from voice_pilot_boundary import MeridianAdapter, VoiceBoundary
         app = VoiceBoundary(MeridianAdapter(srv), cockpit, voice_host, public_origin=preview_origin,
                             browser_authorized=srv._authorized,
-                            instrument_reader_sha256=os.environ.get('VTX_VOICE_READER_SHA256')).wrap(app)
+                            instrument_reader_sha256=os.environ.get('VTX_VOICE_READER_SHA256'),
+                            parked_host_sha256=os.environ.get('VTX_PARKED_HOST_SHA256')).wrap(app)
     uvicorn.run(app,host=host,port=a.port,access_log=False,proxy_headers=False)
 
 if __name__=="__mp_main__":
