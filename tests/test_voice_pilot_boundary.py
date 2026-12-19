@@ -91,11 +91,9 @@ class Wire(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
-    async def propose(self):
+    async def command_body(self, controls=None):
         t = await self.turn()
-        r = await self.post("proposal", {"ticket": t["ticket"], "controls": {"yaw": 0}})
-        self.assertEqual(r.status_code, 200, r.text)
-        return r.json()
+        return {"ticket": t["ticket"], "controls": {"yaw": 0} if controls is None else controls}
 
     async def test_default_deny_and_commands_are_owner_only(self):
         targets = ("/", "/login", "/api/view", "/api/observe", "/api/world", "/api/memory", "/api/runs",
@@ -103,7 +101,7 @@ class Wire(unittest.IsolatedAsyncioTestCase):
                    "/api/pilot/command", "/api/pilot/handover", "/api/pilot/openai-decision",
                    "/mcp", "/mcp/", "/api/native/permissions", "/api/harbour/action",
                    "/api/voice-seat/unknown", "/api/voice-seat/turn/", "/api/voice-seat/turn?x=1",
-                   "/api/voice-seat/arm", "/api/voice-seat/approve", "/api/voice-seat/disarm")
+                   "/api/voice-seat/arm", "/api/voice-seat/proposal", "/api/voice-seat/approve", "/api/voice-seat/disarm")
         for path in targets:
             for method in ("GET", "POST"):
                 with self.subTest(path=path, method=method):
@@ -126,34 +124,37 @@ class Wire(unittest.IsolatedAsyncioTestCase):
             "attitude_deg": {"roll": 1, "pitch": 2, "yaw": 3}, "stability_mode": "attitude", "warning_lamps": ["IMPACT"]}})
         self.assertEqual(self.inner_calls, [])
 
-    async def test_owner_approves_exact_one_and_ticket_is_single_use(self):
+    async def test_two_spoken_commands_execute_once_without_another_owner_tap(self):
         await self.armed()
-        p = await self.propose()
-        self.assertEqual(self.backend.actions, [])
-        body = {"approval_ticket": p["approval_ticket"], "controls": p["proposal"]}
-        self.assertEqual((await self.post("approve", body)).status_code, 403)
-        self.assertEqual((await self.post("approve", body, OWNER)).status_code, 200)
-        self.assertEqual((await self.post("approve", body, OWNER)).status_code, 409)
-        self.assertEqual(self.backend.actions, [{"yaw": 0.0}])
+        for controls in ({"pitch": .02, "yaw": 0}, {"pitch": 0, "roll": -.02}):
+            body = await self.command_body(controls)
+            before = len(self.backend.actions)
+            self.assertEqual((await self.post("execute", body, OWNER)).status_code, 403)
+            self.assertEqual(len(self.backend.actions), before)
+            self.assertEqual((await self.post("execute", body)).status_code, 200)
+            self.assertEqual((await self.post("execute", body)).status_code, 409)
+            self.assertEqual(self.backend.actions[-1], controls)
+            self.backend.sample["observation_id"] += 1
+        self.assertEqual(len(self.backend.actions), 2)
 
-    async def test_approval_must_match_exact_proposal_and_never_retry(self):
+    async def test_blank_or_empty_command_never_writes(self):
         await self.armed()
-        p = await self.propose()
-        approval = {"approval_ticket": p["approval_ticket"], "controls": {"yaw": .1}}
-        self.assertEqual((await self.post("approve", approval, OWNER)).status_code, 409)
-        approval["controls"] = p["proposal"]
-        self.assertEqual((await self.post("approve", approval, OWNER)).status_code, 409)
+        self.assertEqual((await self.post("turn", {"voice_transcript": "   "})).status_code, 409)
+        self.assertEqual((await self.post("execute", {"controls": {"yaw": 0}})).status_code, 409)
+        r = await self.post("execute", await self.command_body({}))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.json()["accepted"])
         self.assertEqual(self.backend.actions, [])
 
-    async def test_authority_changes_revoke_queued_proposal(self):
+    async def test_authority_changes_revoke_in_flight_command(self):
         for key, val in (("authority", "manual"), ("epoch", 500), ("run_id", "another-flight"),
                          ("paused", True), ("clock_epoch", 50), ("action_sequence", 50), ("active", False)):
             with self.subTest(change=key):
                 baseline = dict(self.backend.live)
                 await self.armed()
-                p = await self.propose()
+                p = await self.command_body()
                 self.backend.live[key] = val
-                self.assertEqual((await self.post("approve", {"approval_ticket": p["approval_ticket"], "controls": p["proposal"]}, OWNER)).status_code, 409)
+                self.assertEqual((await self.post("execute", p)).status_code, 409)
                 self.assertEqual(self.backend.actions, [])
                 self.backend.live = baseline
 
@@ -164,15 +165,15 @@ class Wire(unittest.IsolatedAsyncioTestCase):
                          {"engine": 1}, {"pti": {"duration_s": 4}}, {"boost": 1}, ["yaw", 0]):
             with self.subTest(controls=controls):
                 t = await self.turn()
-                self.assertEqual((await self.post("proposal", {"ticket": t["ticket"], "controls": controls})).status_code, 409)
+                self.assertEqual((await self.post("execute", {"ticket": t["ticket"], "controls": controls})).status_code, 409)
         for value in ("NaN", "Infinity", "0,\"yaw\":1", '"'+("a"*5000)+'"'):
             t = await self.turn()
             raw = '{"ticket":' + json.dumps(t["ticket"]) + ',"controls":{"yaw":' + value + '}}'
-            r = await self.client.post("/api/voice-seat/proposal", content=raw, headers=HOST)
+            r = await self.client.post("/api/voice-seat/execute", content=raw, headers=HOST)
             self.assertEqual(r.status_code, 409)
-        p = await self.propose()
+        p = await self.command_body()
         self.now += 12
-        self.assertEqual((await self.post("approve", {"approval_ticket": p["approval_ticket"], "controls": p["proposal"]}, OWNER)).status_code, 409)
+        self.assertEqual((await self.post("execute", p)).status_code, 409)
         self.assertEqual(self.backend.actions, [])
 
     async def test_owner_can_grant_only_instruments_in_manual(self):
@@ -220,14 +221,14 @@ class Wire(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(granted.json()["ai_armed"])
         self.assertFalse(granted.json()["paused"],"Originally running sim resumes only after seat assigned")
         self.assertEqual(self.backend.actions,[])
-        p=await self.propose()
-        self.now+=30
+        p=await self.command_body()
+        self.now+=2  # Take back before the command ticket expires.
         back={"run_id":"private-run","epoch":granted.json()["epoch"],"authority":"manual"}
         taken=await self.post("toggle",back,OWNER)
         self.assertEqual(taken.status_code,200,taken.text)
         self.assertEqual(taken.json()["authority"],"manual")
         self.assertTrue(taken.json()["paused"])
-        self.assertEqual((await self.post("approve",{"approval_ticket":p["approval_ticket"],"controls":p["proposal"]},OWNER)).status_code,409)
+        self.assertEqual((await self.post("execute", p)).status_code,409)
         self.assertFalse(self.backend.actions)
 
     async def test_browser_cookie_requires_exact_azure_origin_and_no_bearer(self):
@@ -247,12 +248,12 @@ class Wire(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.post("arm", {}, OWNER)).status_code, 409)
         self.assertEqual((await self.post("turn", {"voice_transcript": "begin"})).status_code, 409)
         await self.armed()
-        p = await self.propose()
+        p = await self.command_body()
         r = await self.post("disarm", {}, OWNER)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.backend.live["authority"], "manual")
         self.assertTrue(self.backend.live["paused"])
-        r = await self.post("approve", {"approval_ticket": p["approval_ticket"], "controls": p["proposal"]}, OWNER)
+        r = await self.post("execute", p)
         self.assertEqual(r.status_code, 409)
         self.assertEqual(self.backend.actions, [])
 

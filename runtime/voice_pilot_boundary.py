@@ -11,8 +11,8 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 PREFIX = "/api/voice-seat"
-HOST_PATHS = {PREFIX + "/instruments", PREFIX + "/turn", PREFIX + "/proposal"}
-OWNER_PATHS = {PREFIX + "/observe-grant", PREFIX + "/arm", PREFIX + "/approve", PREFIX + "/disarm",
+HOST_PATHS = {PREFIX + "/instruments", PREFIX + "/turn", PREFIX + "/execute"}
+OWNER_PATHS = {PREFIX + "/observe-grant", PREFIX + "/arm", PREFIX + "/disarm",
                PREFIX + "/ui-status", PREFIX + "/toggle"}
 CONTROL_LIMITS = {"collective": (0.0, 1.0), "pitch": (-1.0, 1.0),
                   "roll": (-1.0, 1.0), "yaw": (-1.0, 1.0)}
@@ -101,7 +101,6 @@ class Turn:
     revision: tuple
     observation_id: int
     expires: float
-    controls: dict | None = None
 
 
 class VoiceBoundary:
@@ -154,19 +153,10 @@ class VoiceBoundary:
     def ui_status(self):
         valid, seat, _, state = self.bound()
         active = state["active"] is True and state["phantom"] is True
-        proposal = self.turn
-        pending = None
-        if proposal and proposal.controls is not None:
-            try:
-                self.usable(proposal)
-            except Refused:
-                pass
-            else:
-                pending = {"approval_ticket": proposal.id, "controls": dict(proposal.controls)}
         return {"active": active, "authority": state["authority"], "paused": state["paused"],
                 "run_id": state["run_id"], "epoch": state["epoch"], "linked": active and self.linked(state),
                 "reading": bool(self.read_grant and self.clock() < self.read_grant[1]),
-                "ai_armed": valid and bool(self.seat) and seat == self.seat, "proposal": pending}
+                "ai_armed": valid and bool(self.seat) and seat == self.seat}
 
     async def toggle(self, body):
         if set(body) != {"run_id", "epoch", "authority"} or type(body.get("epoch")) is not int:
@@ -265,24 +255,16 @@ class VoiceBoundary:
                 self.turn = Turn(secrets.token_hex(24), seat, revision, sample["observation_id"], self.clock() + TTL)
                 # Host keeps ticket private. Only model_input is passed to the model.
                 return {"ticket": self.turn.id, "model_input": {"instruments": instruments, "voice_transcript": text.strip()}}
-            if path == PREFIX + "/proposal":
+            if path == PREFIX + "/execute":
                 t = self.consume(body.get("ticket"))
-                if set(body) != {"ticket", "controls"} or t.controls is not None:
+                if set(body) != {"ticket", "controls"}:
                     raise Refused()
                 controls = checked_controls(body["controls"])
                 if not controls:
-                    return {"proposal": None}
-                # The owner sees exact values and gets a new opaque approval ticket.
-                t.id, t.controls = secrets.token_hex(24), controls
-                self.turn = t
-                return {"proposal": dict(controls), "approval_ticket": t.id, "expires_in_s": max(0, t.expires - self.clock())}
-            if path == PREFIX + "/approve":
-                t = self.consume(body.get("approval_ticket"))
-                if set(body) != {"approval_ticket", "controls"} or not t.controls or checked_controls(body["controls"]) != t.controls:
-                    raise Refused()
-                # Synchronous check-and-submit: no await between recheck and stock admission.
+                    return {"accepted": False}
+                # No await between checking the seat and admitting the one-use input.
                 self.usable(t)
-                self.backend.submit(t.seat, t.observation_id, t.controls)
+                self.backend.submit(t.seat, t.observation_id, controls)
                 return {"accepted": True}
             raise Refused()
 
@@ -377,7 +359,7 @@ class MeridianAdapter:
         run, epoch, owner = seat
         body = {"schema": "phantom-fbw-1", "authority": "colin", "expected_run_id": run,
                 "pilot_run_id": run, "pilot_epoch": epoch, "pilot_id": owner, "observation_id": observation_id,
-                "reason": "Owner-approved voice setpoint", **controls}
+                "reason": "Operator voice setpoint", **controls}
         action = self.srv.parse_action(body)
         result = self.srv.get_lab().accept_action(action)
         self.srv._record_accepted_action(body, result)

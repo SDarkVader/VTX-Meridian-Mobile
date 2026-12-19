@@ -41,13 +41,13 @@ def run():
     hosting.add_argument("--azure-preview-origin", help="Exact HTTPS Azure preview origin behind a local TLS reverse proxy")
     p.add_argument("--serve-mcp",action="store_true",help="Enable authenticated Streamable HTTP MCP")
     p.add_argument("--strict-voice", action="store_true",
-                   help="Strict owner-approved voice boundary on loopback (optionally behind the exact Azure HTTPS proxy)")
+                   help="Loopback-only Mobile session: strict owner-approved voice boundary and no legacy pilot bridge")
     mode=p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--fleet-preview",action="store_true",help="Run the existing Mobile fleet viewer")
     mode.add_argument("--pilot-only",action="store_true",help="Run the pinned headless Phantom service")
     a=p.parse_args()
-    if a.strict_voice and (not a.fleet_preview or a.serve_mcp or a.sandbox_origin):
-        p.error("Strict voice requires --fleet-preview on loopback or the Azure proxy and no MCP")
+    if a.strict_voice and (not a.fleet_preview or a.serve_mcp or a.sandbox_origin or a.azure_preview_origin):
+        p.error("Strict voice requires local --fleet-preview with no MCP or public preview origin")
     try:
         host, allowed_hosts, preview_origin = preview_network(a.sandbox_origin, a.azure_preview_origin)
     except ValueError as error:
@@ -190,8 +190,7 @@ def run():
         app = headless
     if a.strict_voice:
         from voice_pilot_boundary import MeridianAdapter, VoiceBoundary
-        app = VoiceBoundary(MeridianAdapter(srv), cockpit, voice_host, public_origin=preview_origin,
-                            browser_authorized=srv._authorized).wrap(app)
+        app = VoiceBoundary(MeridianAdapter(srv), cockpit, voice_host).wrap(app)
     uvicorn.run(app,host=host,port=a.port,access_log=False,proxy_headers=False)
 
 if __name__=="__mp_main__":

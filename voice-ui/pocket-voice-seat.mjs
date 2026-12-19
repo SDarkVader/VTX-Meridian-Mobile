@@ -1,6 +1,6 @@
 const prefix='/api/voice-seat/';
 let status, busy=false, enabled=false, lastError='';
-let button, approval, proposalText, approve, feedback;
+let button, feedback;
 const head=new URL(location.href);
 const canRun=head.protocol==='https:'&&document.body.classList.contains('vtx-pocket');
 const send=async(path,body={})=>{
@@ -31,17 +31,9 @@ function mount(){
       const payload=view.path==='toggle'?{run_id:status.run_id,epoch:status.epoch,authority:view.authority}:{};
       await act(view.path,payload);
     });
-    approval=document.createElement('div');approval.id='pocket-voice-approval';approval.hidden=true;
-    proposalText=document.createElement('span');
-    approve=document.createElement('button');approve.type='button';approve.textContent='Approve input';
-    approve.addEventListener('click',async(event)=>{
-      const p=status?.proposal;
-      if(event.isTrusted&&!busy&&p&&status.ai_armed)await act('approve',{approval_ticket:p.approval_ticket,controls:p.controls});
-    });
-    approval.append(proposalText,approve);
     feedback=document.createElement('span');feedback.className='pocket-voice-feedback';
     feedback.setAttribute('role','status');feedback.hidden=true;
-    row.after(approval,feedback);
+    row.after(feedback);
   }
   const view=seatUi(status);
   row.dataset.voiceControls=view.hidden?'0':'1';
@@ -49,9 +41,6 @@ function mount(){
   button.disabled=busy||!!view.disabled;
   button.textContent=view.label??'AI pilot';
   button.setAttribute('aria-label',button.textContent);
-  approval.hidden=!status?.ai_armed||!status?.proposal;
-  approve.disabled=busy;
-  if(!approval.hidden)proposalText.textContent=Object.entries(status.proposal.controls).map(([name,value])=>name+' '+value).join(', ');
   feedback.textContent=lastError;
   feedback.hidden=!lastError;
 }

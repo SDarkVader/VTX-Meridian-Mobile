@@ -89,26 +89,24 @@ assert data["voice_transcript"] == "Centre yaw."
 assert "attitude_deg" in data["instruments"] and "t_s" in data["instruments"]
 for key in ("gnss_xy_m", "mission", "run_id", "observation_id", "objective", "configuration", "world", "rendering_truth"):
     assert key not in data["instruments"], key
-proposal = request(host, prefix + "/proposal", {"ticket": turn["ticket"], "controls": {"yaw": 0}})
-body = {"approval_ticket": proposal["approval_ticket"], "controls": proposal["proposal"]}
-request(host, prefix + "/approve", body, expect=403)
 assert not request(owner, "/api/view")["recent_decisions"]
-assert request(owner, prefix + "/approve", body)["accepted"] is True
-request(owner, prefix + "/approve", body, expect=409)
-view = request(owner, "/api/view")
-decisions = view["recent_decisions"]
-assert len(decisions) == 1 and decisions[0]["issued"]["yaw"] == 0
-assert decisions[0]["issued"]["reason"] == "Owner-approved voice setpoint"
-print("PASS: real R10 accepted exactly one owner-approved yaw-neutral setpoint; voice host could not apply it", flush=True)
-t2 = request(host, prefix + "/turn", {"voice_transcript": "Centre yaw again."})
-p2 = request(host, prefix + "/proposal", {"ticket": t2["ticket"], "controls": {"yaw": 0}})
+for controls in ({"pitch": 0, "yaw": 0}, {"roll": 0, "yaw": 0}):
+    payload = {"ticket": turn["ticket"], "controls": controls}
+    request(owner, prefix + "/execute", payload, expect=403)
+    assert request(host, prefix + "/execute", payload)["accepted"] is True
+    request(host, prefix + "/execute", payload, expect=409)
+    turn = request(host, prefix + "/turn", {"voice_transcript": "Neutral controls."})
+decisions = request(owner, "/api/view")["recent_decisions"]
+assert len(decisions) == 2
+assert all(event["issued"]["reason"] == "Operator voice setpoint" for event in decisions)
+print("PASS: R10 accepted two combined inputs exactly once, with no extra tap", flush=True)
 if a.azure_origin:
     seated = request(owner, prefix + "/ui-status", {})
     returned = request(owner,prefix+"/toggle",{"run_id":run,"epoch":seated["epoch"],"authority":"manual"})
     assert returned["paused"] and not returned["ai_armed"]
 else:
     request(owner, "/api/operator", {"run_id": run, "authority": "manual", "paused": True})
-request(owner, prefix + "/approve", {"approval_ticket": p2["approval_ticket"], "controls": p2["proposal"]}, expect=409)
+request(host, prefix + "/execute", {"ticket": turn["ticket"], "controls": {"yaw": 0}}, expect=409)
 request(host, prefix + "/turn", {"voice_transcript": "Centre yaw."}, expect=409)
 assert request(owner, "/api/view")["authority"] == "manual"
-print("PASS: Manual takeover revoked the outstanding proposal and denied subsequent voice turns", flush=True)
+print("PASS: Manual takeover revoked the in-flight command and denied subsequent voice turns", flush=True)

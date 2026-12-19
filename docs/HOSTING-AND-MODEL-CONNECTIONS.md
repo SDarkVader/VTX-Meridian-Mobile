@@ -52,7 +52,7 @@ turn with `tools: []`, `store: false` and no conversation or previous response I
 transcript). Keep the request ticket out of the prompt. Use a closed
 [Structured Outputs schema](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
 for a bounded numeric setpoint or abstention; validate the response again
-at the boundary before displaying it for explicit owner approval. Do not
+at the boundary. With the owner-granted seat, a deliberate spoken command authorizes one input. Do not
 send world data, scripts, application credentials or call the old
 `/api/pilot/openai-decision` endpoint as a substitute. Invalid, incomplete
 or refused responses mean no command. This describes the supported

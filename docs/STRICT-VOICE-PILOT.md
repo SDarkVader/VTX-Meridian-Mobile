@@ -46,8 +46,7 @@ The second row holds the two existing controls and the AI seat control.
 fresh sample, press **Give AI control**. The server pauses, assigns the
 seat, and resumes only if you were running before. **Take back control**
 works without a voice connection and returns the sim to Manual, paused.
-The manual-controls drawer is unchanged. If a proposal appears, the owner
-sees its exact numeric values before **Approve input** can send it.
+The manual-controls drawer is unchanged. Only the owner can hand over the seat. While it is granted, a deliberate spoken command authorizes one bounded input, without a second tap.
 
 
 For the first readback, keep the aircraft in Manual. The owner grants a
@@ -66,25 +65,18 @@ run, authority/epoch, or pause/clock change and is cleared on arm/disarm.
   an empty JSON object. Nobody can take the seat from the model/host side.
   The owner resumes. Existing Manual takeback, pause, or changing the run
   prevents a pending voice action from being accepted.
-- The trusted host posts the current transcript as `{"voice_transcript":"…"}`
-  to `/api/voice-seat/turn`. It holds the one-use `ticket` out of band.
-  After a model reply, it posts `{"ticket":"…","controls":{…}}` to
-  `/api/voice-seat/proposal`. This does **not** send anything to the aircraft.
-- Show the exact proposed controls to the owner. The owner must approve those
-  exact numbers separately with their bearer at `/api/voice-seat/approve`,
-  providing `approval_ticket` and `controls`. The proposal expires 12 seconds
-  after the original observation or on any change of authority, run, clock
-  revision, or action sequence. A refused or expired ticket cannot be replayed.
-- `POST /api/voice-seat/disarm` with the owner bearer clears the pending
-  proposal and returns the owned seat to manual, paused. There is no
-  autonomous continuation, command queue, retry, failure fallback, or mode
-  switch added by this gateway. A setpoint already accepted by R10 is still
-  governed by the stock ECU and authority handback.
+- The trusted host sends only the owner's final deliberate instruction to
+  `/api/voice-seat/turn`, holding the one-use ticket outside the model prompt.
+  It sends the bounded result to `/api/voice-seat/execute` as
+  `{"ticket":"…","controls":{…}}`. Empty controls do nothing.
+- The ticket expires after 12 seconds or on changes to authority, run, clock
+  or action sequence. Take back cancels in-flight work and returns the sim to
+  Manual, paused. No scripts, retries, automatic fallbacks or old control paths.
 
 The trusted bridge is responsible for delivering the owner's real voice
 transcript and keeping provider requests stateless and tool-free. This repo
 does not yet provide microphone capture, a model-provider client, or a
-direct connection to a ChatGPT voice call. The host credential alone can neither arm nor actuate.
+direct connection to a ChatGPT voice call. The host cannot claim the seat or send inputs without a valid seat-bound ticket.
 
 ```sh
 python tests/test_voice_pilot_boundary.py
@@ -93,4 +85,4 @@ python tests/verify_voice_pilot_local.py /tmp/meridian-strict-voice
 
 The first suite uses an isolated HTTP application and fake backend. The
 second requires a fresh local simulator, is unrelated to a live player session,
-and checks admission of one yaw-neutral setpoint (not a flight script).
+and checks admission of two combined neutral setpoints (not a flight script).
