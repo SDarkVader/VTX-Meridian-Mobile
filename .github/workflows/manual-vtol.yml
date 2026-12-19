@@ -1,0 +1,58 @@
+name: Manual VTOL regression
+
+on:
+  push:
+    branches: [fix/azure-voice-seat-and-chase-camera]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manual-vtol:
+    name: Manual VTOL regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      MUJOCO_GL: disable
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SDarkVader/-vtx-flight-sim
+          ref: 21a5d683df6851835d1ffb3f19b076997356b563
+          path: pinned-r10
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/
+            /inputs/
+            /native/runtime/
+            /public/phantom-command-queue.js
+            /public/assets/phantom-a10b-visual.glb
+            /evidence/source/airframe_ledger_r6.json
+            /evidence/phantom/a10_handover.json
+            /evidence/phantom/a10b_characteristics.json
+            /evidence/phantom/phantom_geometry.json
+            /evidence/phantom/phantom_mass_ledger.json
+            /evidence/phantom/wing_loads_results.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install offline solver dependencies
+        run: python -m pip install 'mujoco==3.17.0' 'numpy==2.5.5' 'scipy==1.18.1' 'fastapi==0.115.12'
+      - name: Exercise Mobile intent through the pinned R10 ECU
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C pinned-r10 rev-parse HEAD)" = 21a5d683df6851835d1ffb3f19b076997356b563
+          mkdir -p pinned-r10/docs/phantom
+          export PYTHONPATH="$PWD/pinned-r10/src"
+          node tests/vtol_gate_inputs.mjs pinned-r10/public/phantom-command-queue.js             | python tests/test_manual_vtol_gate.py
