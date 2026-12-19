@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {chaseFollowFraction as step} from '../voice-ui/pocket-chase-camera.mjs';
+assert.equal(step(1000,null,false,5),1);
+assert.equal(step(1000,980,true,5),1);
+assert.equal(step(1000,980,false,80),1);
+assert.equal(step(1000,500,false,5),1);
+assert.equal(step(1000,1000,false,5),0);
+const part=step(33,0,false,6);
+assert.ok(part>0&&part<1);
+const once=step(100,0,false,6);
+const four=1-(1-step(25,0,false,6))**4;
+assert.ok(Math.abs(once-four)<1e-12,'camera easing must not depend on frame partition');
+console.log('PASS: chase-only easing with reset, gap snap and frame-rate-independent travel');

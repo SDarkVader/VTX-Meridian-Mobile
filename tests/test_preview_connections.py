@@ -32,14 +32,13 @@ class PreviewConnections(unittest.TestCase):
             with self.subTest(opts=opts), self.assertRaises(ValueError):
                 preview_network(**opts)
 
-    def test_strict_voice_rejects_both_hosted_flags_and_legacy_mcp(self):
+    def test_strict_voice_rejects_vercel_sandbox_and_legacy_mcp(self):
         command = [sys.executable, str(ROOT / "runtime/pocket_fleet_candidate.py"),
                    "--root", "unused", "--session", "unused", "--strict-voice", "--fleet-preview"]
-        for flags in (("--serve-mcp",), ("--sandbox-origin", "https://x.vercel.run"),
-                      ("--azure-preview-origin", "https://x.ukwest.cloudapp.azure.com")):
+        for flags in (("--serve-mcp",), ("--sandbox-origin", "https://x.vercel.run")):
             result = subprocess.run(command + list(flags), capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("Strict voice requires local", result.stderr)
+            self.assertIn("Strict voice requires --fleet-preview", result.stderr)
         both = ["--sandbox-origin", "https://x.vercel.run",
                 "--azure-preview-origin", "https://x.ukwest.cloudapp.azure.com"]
         result = subprocess.run(command[:-2]+["--fleet-preview"]+both, capture_output=True, text=True, check=False)
