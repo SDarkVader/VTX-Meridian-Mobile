@@ -47,6 +47,8 @@ jobs:
         run: |
           node tests/test_voice_seat_ui.mjs
           node tests/test_pocket_chase_camera.mjs
+          node tests/test_pocket_engine_switch.mjs
+          node --check scripts/stage-azure-voice-view.mjs
       - name: Write the test receipt
         if: ${{ always() }}
         env:

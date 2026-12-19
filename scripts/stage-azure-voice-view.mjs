@@ -15,8 +15,38 @@ try{
   const page=join(candidate,'index.html');
   const html=await readFile(page,'utf8');
   if(html.split('</head>').length!==2)throw Error('Expected one pinned head tag');
-  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs'])
+  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs'])
     await cp(join(here,'../voice-ui',path),join(candidate,path),{force:false,errorOnExist:true});
+  const cockpit=join(candidate,'phantom-controls.js');
+  const controls=await readFile(cockpit,'utf8');
+  const anchors=[
+    ['    const s=el.querySelector(\'#ph-sliders\');', `    const s=el.querySelector('#ph-sliders');
+    if(pocket){
+      const switchButton=document.createElement('button');
+      switchButton.type='button';switchButton.id='ph-pocket-engine-switch';
+      switchButton.setAttribute('role','switch');
+      switchButton.textContent='Engine unavailable';switchButton.disabled=true;
+      switchButton.addEventListener('click', event=>{
+        const state=engineSwitchModel(lastView,cockpitAvailable(),dirty||pending||accepted?.apply_t_s>lastView?.observation?.t_s);
+        if(requestEngineSwitch(event,state,queuePatch))switchButton.disabled=true;
+      });
+      s.before(switchButton);
+    }`],
+    ["      if(t.command){", `      const engineSwitch=el.querySelector('#ph-pocket-engine-switch');
+      if(engineSwitch){
+        const state=engineSwitchModel(v,cockpitAvailable(),dirty||pending||accepted?.apply_t_s>v.observation?.t_s);
+        engineSwitch.textContent=state.label;
+        engineSwitch.setAttribute('aria-checked',String(state.on));
+        engineSwitch.disabled=!state.enabled;
+      }
+      if(t.command){`],
+  ];
+  let switched=controls;
+  for(const [anchor,replacement] of anchors){
+    if(switched.split(anchor).length!==2)throw Error('Pinned Engine UI anchor changed');
+    switched=switched.replace(anchor,replacement);
+  }
+  await writeFile(cockpit,"import {engineSwitchModel,requestEngineSwitch} from '/pocket-engine-switch.mjs';\\n"+switched);
   const app=join(candidate,'app.js');
   const js=await readFile(app,'utf8');
   const old="  if(cameraMode==='chase'){const delta=pos.clone().sub(orbit.target);camera.position.add(delta);orbit.target.copy(pos);camera.up.set(0,0,1);orbit.update();}";
