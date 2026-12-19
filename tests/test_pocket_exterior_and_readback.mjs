@@ -3,6 +3,16 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {pocketExteriorOffset,withPocketExteriorOffset} from '../voice-ui/pocket-exterior-pose.mjs';
 
+import {pocketRpm} from '../voice-ui/pocket-rpm.mjs';
+
+// Manual A10-D climb, sensor frame at t=11.695 s. Do not substitute rotor data.
+assert.equal(pocketRpm({fan_rpm:[4180.7,4185.8,4618.5,4624.6],rotor_rpm:[0]},true),
+  'FAN RPM 4181/4186/4619/4625');
+assert.equal(pocketRpm({fan_rpm:[0,null,NaN,1]},true),'FAN RPM 0/—/—/1');
+assert.equal(pocketRpm({fan_rpm:[1,2]},true),'FAN RPM —');
+assert.equal(pocketRpm({rotor_rpm:[1240]},true),'FAN RPM —');
+assert.equal(pocketRpm({rotor_rpm:[1240.6]},false),'1241 RPM');
+
 const stage=readFileSync(new URL('../scripts/stage-azure-voice-view.mjs',import.meta.url),'utf8');
 const start=stage.indexOf('  const anchors=[')+'  const anchors='.length;
 const end=stage.indexOf('\n  ];',start)+4;

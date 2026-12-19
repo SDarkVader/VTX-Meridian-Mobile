@@ -15,7 +15,7 @@ try{
   const page=join(candidate,'index.html');
   const html=await readFile(page,'utf8');
   if(html.split('</head>').length!==2)throw Error('Expected one pinned head tag');
-  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-exterior-pose.mjs'])
+  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-exterior-pose.mjs','pocket-rpm.mjs'])
     await cp(join(here,'../voice-ui',path),join(candidate,path),{force:false,errorOnExist:true});
   const cockpit=join(candidate,'phantom-controls.js');
   const controls=await readFile(cockpit,'utf8');
@@ -71,6 +71,9 @@ try{
   const chase="  if(cameraMode==='chase'){const delta=pos.clone().sub(orbit.target);camera.position.add(delta);orbit.target.copy(pos);camera.up.set(0,0,1);orbit.update();}";
   const gpu='  if(post)post.render();else renderer.render(scene,camera); globalThis.vtxPocketTiming?.frame(now);';
   let smoothed=replaceOnce(js,mission,mission+'\n  coldManualStart(request);');
+  smoothed=replaceOnce(smoothed,
+    '${Math.round(last?.observation?.rotor_rpm?.[0]||0)} RPM',
+    '${pocketRpm(last?.observation,exactPhantom)}');
   smoothed=replaceOnce(smoothed,physical,` const exteriorOffset=pocketExteriorOffset({
    mode:cameraMode,model,raw:truth,exactPhantom:exactPhantom&&!rideEnabled&&!boatViewId,
    live:last?.active&&!last?.paused&&!replayFrames,sampleAgeMs:now-latestTruthReceivedMs,
@@ -85,7 +88,7 @@ try{
   }`);
   smoothed=replaceOnce(smoothed,gpu,`  withPocketExteriorOffset(model,exteriorOffset,()=>{if(post)post.render();else renderer.render(scene,camera);});
   globalThis.vtxPocketTiming?.frame(now);`);
-  await writeFile(app,"import {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {pocketExteriorOffset,withPocketExteriorOffset} from '/pocket-exterior-pose.mjs';\n"+smoothed);
+  await writeFile(app,"import {pocketRpm} from '/pocket-rpm.mjs';\nimport {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {pocketExteriorOffset,withPocketExteriorOffset} from '/pocket-exterior-pose.mjs';\n"+smoothed);
   await writeFile(page,html.replace('</head>','<link rel="stylesheet" href="/pocket-voice-seat.css"><script type="module" src="/pocket-voice-seat.mjs"></script></head>'));
   await rename(candidate,output);
 }finally{
