@@ -15,11 +15,16 @@ try{
   const page=join(candidate,'index.html');
   const html=await readFile(page,'utf8');
   if(html.split('</head>').length!==2)throw Error('Expected one pinned head tag');
-  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs'])
+  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-exterior-pose.mjs'])
     await cp(join(here,'../voice-ui',path),join(candidate,path),{force:false,errorOnExist:true});
   const cockpit=join(candidate,'phantom-controls.js');
   const controls=await readFile(cockpit,'utf8');
   const anchors=[
+    ["  const optimisticFields=new Set();","  const optimisticFields=new Set();\n  const pocketRangeDrags=new Map(),pocketRangeReceipts=new Map();\n  if(pocket){\n    const release=event=>pocketRangeDrags.delete(event.pointerId);\n    window.addEventListener('pointerup',release,true);\n    window.addEventListener('pointercancel',release,true);\n    window.addEventListener('blur',()=>pocketRangeDrags.clear());\n  }\n  function holdPocketRangeReadback(input,v,now=performance.now()){\n    if(!pocket)return false;\n    if([...pocketRangeDrags.values()].includes(input))return true;\n    const field=input.dataset.liveField,receipt=pocketRangeReceipts.get(field);\n    if(!receipt)return false;\n    const sample=v.observation?.t_s;\n    if(receipt.run!==v.run_id||now>=receipt.until||(Number.isFinite(sample)&&sample>=receipt.applyAt)){pocketRangeReceipts.delete(field);return false;}\n    return true;\n  }"],
+    ["if(pocket)setAdvanced(false);engaged=false;","if(pocket){setAdvanced(false);pocketRangeDrags.clear();pocketRangeReceipts.clear();}engaged=false;"],
+    ["        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});","        input.addEventListener('pointerdown',event=>pocketRangeDrags.set(event.pointerId,input));\n        input.addEventListener('lostpointercapture',event=>pocketRangeDrags.delete(event.pointerId));\n        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});"],
+    ["      if(engaged&&engagedRun===v.run_id){accepted=response;rejected=false;}}","      if(engaged&&engagedRun===v.run_id){\n        accepted=response;rejected=false;\n        if(pocket&&response?.accepted===true&&Number.isFinite(response.apply_t_s)){\n          const receipt={run:v.run_id,applyAt:response.apply_t_s,until:performance.now()+1500};\n          for(const field of Object.keys(ticket.patch))pocketRangeReceipts.set(field,receipt);\n        }\n      }}"],
+    ["if(value!=null&&document.activeElement!==input){input.value=value;input.parentElement.querySelector('output').value=Number(value).toFixed(2);}","if(value!=null&&document.activeElement!==input&&!holdPocketRangeReadback(input,v)){input.value=value;input.parentElement.querySelector('output').value=Number(value).toFixed(2);}"],
     ["const cmd={schema:'phantom-fbw-1',engine:1,collective:0", "const cmd={schema:'phantom-fbw-1',engine:pocket?0:1,collective:0"],
     ["['engine',0,1,0.05,1]", "['engine',0,1,0.05,0]"],
     ['    const s=el.querySelector(\'#ph-sliders\');', `    const s=el.querySelector('#ph-sliders');
@@ -51,23 +56,30 @@ try{
   await writeFile(cockpit,["import {engineSwitchModel,requestEngineSwitch} from '/pocket-engine-switch.mjs';",switched].join(String.fromCharCode(10)));
   const app=join(candidate,'app.js');
   const js=await readFile(app,'utf8');
-  const old="  if(cameraMode==='chase'){const delta=pos.clone().sub(orbit.target);camera.position.add(delta);orbit.target.copy(pos);camera.up.set(0,0,1);orbit.update();}";
-  if(js.split(old).length!==2)throw Error('Expected the pinned physical chase camera path');
-  const camera=`  if(cameraMode==='chase'){
-    const delta=pos.clone().sub(orbit.target);
-    if(exactPhantom&&last?.active&&!last?.paused&&physicalTarget){
-      const changed=chaseSample.run!==last.run_id||chaseSample.world!==world;
-      delta.multiplyScalar(chaseFollowFraction(now,chaseSample.at,changed,delta.length()));
-      chaseSample.at=now;chaseSample.world=world;chaseSample.run=last.run_id;
-    }else chaseSample.at=null;
-    camera.position.add(delta);orbit.target.add(delta);camera.up.set(0,0,1);orbit.update();
-  }`;
-  const frame=' if(!drawDue(now))return;';
-  if(js.split(frame).length!==2)throw Error('Expected one pinned frame gate');
+  function replaceOnce(source,anchor,replacement) {
+    if (source.split(anchor).length !== 2) throw Error('Expected one pinned exterior view anchor');
+    return source.replace(anchor,()=>replacement);
+  }
   const mission="  request.phantom={start_configuration:$('phantom-start').value};";
-  if(js.split(mission).length!==2)throw Error('Expected one pinned owner start request');
-  const smoothed=js.replace(mission,mission+String.fromCharCode(10)+"  coldManualStart(request);").replace(old,camera).replace(frame,frame+"\n if(cameraMode!=='chase')chaseSample.at=null;");
-  await writeFile(app,"import {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {chaseFollowFraction} from '/pocket-chase-camera.mjs';\nconst chaseSample={at:null,run:null,world:null};\n"+smoothed);
+  const physical=' if(truth&&!rideEnabled&&!boatViewId){';
+  const chase="  if(cameraMode==='chase'){const delta=pos.clone().sub(orbit.target);camera.position.add(delta);orbit.target.copy(pos);camera.up.set(0,0,1);orbit.update();}";
+  const gpu='  if(post)post.render();else renderer.render(scene,camera); globalThis.vtxPocketTiming?.frame(now);';
+  let smoothed=replaceOnce(js,mission,mission+'\n  coldManualStart(request);');
+  smoothed=replaceOnce(smoothed,physical,` const exteriorOffset=pocketExteriorOffset({
+   mode:cameraMode,model,raw:truth,exactPhantom:exactPhantom&&!rideEnabled&&!boatViewId,
+   live:last?.active&&!last?.paused&&!replayFrames,sampleAgeMs:now-latestTruthReceivedMs,
+   present:()=>poseInterpolator.present(now)
+ });
+`+physical);
+  smoothed=replaceOnce(smoothed,chase,`  if(cameraMode==='chase'){
+   const aim=pos.clone();
+   if(exteriorOffset&&physicalTarget){aim.x+=exteriorOffset[0];aim.y+=exteriorOffset[1];aim.z+=exteriorOffset[2];}
+   camera.position.add(aim.clone().sub(orbit.target));orbit.target.copy(aim);
+   camera.up.set(0,0,1);orbit.update();
+  }`);
+  smoothed=replaceOnce(smoothed,gpu,`  withPocketExteriorOffset(model,exteriorOffset,()=>{if(post)post.render();else renderer.render(scene,camera);});
+  globalThis.vtxPocketTiming?.frame(now);`);
+  await writeFile(app,"import {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {pocketExteriorOffset,withPocketExteriorOffset} from '/pocket-exterior-pose.mjs';\n"+smoothed);
   await writeFile(page,html.replace('</head>','<link rel="stylesheet" href="/pocket-voice-seat.css"><script type="module" src="/pocket-voice-seat.mjs"></script></head>'));
   await rename(candidate,output);
 }finally{

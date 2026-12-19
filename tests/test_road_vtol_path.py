@@ -53,6 +53,15 @@ def check(engine_before_geometry):
         assert a.fcc.last["collective_applied"]==.84 and a.airborne and dz>1.5, dz
         assert abs(a.R()[2,0])<math.sin(math.radians(20))
         print(f"PASS Manual Road → VTOL (Engine On {'before' if engine_before_geometry else 'after'} configuration): early inputs discarded, climb {dz:.3f} m")
+        assert a.fcc.cmd["engine"]==1
+        send(roll=.20)
+        row = lab.action_log[-1]
+        assert row["issued"]["roll"]==.20 and "engine" not in row["issued"], row
+        assert a.fcc.cmd["roll"]==.20 and a.fcc.cmd["engine"]==1
+        step(.20)
+        send(roll=0.)
+        assert a.fcc.cmd["engine"]==1 and a.fcc.cmd["roll"]==0.0
+        print("PASS Manual Roll spans scheduled plant application without an Engine write")
         lab.active=False
 
 if __name__=="__main__":

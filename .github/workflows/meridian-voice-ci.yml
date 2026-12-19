@@ -9,6 +9,7 @@ on:
       - 'voice-ui/**'
       - 'tests/**'
       - 'scripts/start-azure-idle-preview.sh'
+      - 'scripts/stage-azure-voice-view.mjs'
   workflow_dispatch:
 
 permissions:
@@ -49,6 +50,7 @@ jobs:
           node tests/test_pocket_chase_camera.mjs
           node tests/test_pocket_engine_switch.mjs
           node --check scripts/stage-azure-voice-view.mjs
+          node tests/test_pocket_exterior_and_readback.mjs
       - name: Write the test receipt
         if: ${{ always() }}
         env:
@@ -62,7 +64,7 @@ jobs:
             printf '| Gate | Result |\n| --- | --- |\n'
             printf '| Owner-only voice boundary | %s |\n' "$VOICE_RESULT"
             printf '| Azure / Vercel isolation | %s |\n' "$HOST_RESULT"
-            printf '| Phone handover UI / chase-camera logic | %s |\n\n' "$VIEWER_RESULT"
+            printf '| Phone handover, exterior camera and Roll readback | %s |\n\n' "$VIEWER_RESULT"
             printf '%s\n' 'Offline checks only. No deployment, Azure startup, model/API calls, live microphone, or actual flight.'
             printf '%s\n' 'Next live checks: Manual instrument readback, one owner-granted spoken input, immediate takeback, and speech-to-applied timing.'
           } >> "$GITHUB_STEP_SUMMARY"
