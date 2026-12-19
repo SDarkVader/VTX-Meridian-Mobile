@@ -125,6 +125,49 @@ class Wire(unittest.IsolatedAsyncioTestCase):
             "attitude_deg": {"roll": 1, "pitch": 2, "yaw": 3}, "stability_mode": "attitude", "warning_lamps": ["IMPACT"]}})
         self.assertEqual(self.inner_calls, [])
 
+    async def test_parked_host_can_neither_claim_the_seat_nor_send_flight_controls(self):
+        origin="https://pilot-test.ukwest.cloudapp.azure.com"
+        separate={"Authorization":"Bearer parked-control-fixture"}
+        b=VoiceBoundary(self.backend,"cockpit-test","voice-host-test", public_origin=origin,
+                        parked_host_sha256=hashlib.sha256(separate["Authorization"].encode()).hexdigest())
+        async def inner(*_): self.fail("parked host escaped boundary")
+        self.backend.sample["airspeed_m_s"] = 0.04
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=b.wrap(inner)),base_url=origin) as c:
+            async def post(path,body,headers=separate):
+                return await c.post("/api/voice-seat/"+path,json=body,headers=headers)
+            self.backend.live.update(paused=False)
+            self.assertEqual((await post("toggle",{})).status_code,403)
+            self.assertEqual((await post("turn",{"voice_transcript":"Deploy wings"})).status_code,409)
+            self.assertEqual((await post("observe-grant",{},OWNER)).status_code,200)
+            self.assertEqual((await post("instruments",{})).status_code,200)
+            grant={"run_id":"private-run","epoch":1,"authority":"colin"}
+            self.assertEqual((await post("toggle",grant,OWNER)).status_code,200)
+            for ctl, expected in (({"collective":0.8},409),({"wing":"deploy"},200)):
+                r=await post("turn",{"voice_transcript":"Deploy wings"})
+                self.assertEqual(r.status_code,200)
+                self.assertEqual((await post("execute",{"ticket":r.json()["ticket"],"controls":ctl})).status_code,expected)
+            r=await post("turn",{"voice_transcript":"Stow wings"})
+            takeback={"run_id":"private-run","epoch":self.backend.live["epoch"],"authority":"manual"}
+            self.assertEqual((await post("toggle",takeback,OWNER)).status_code,200)
+            self.assertEqual((await post("execute",{"ticket":r.json()["ticket"],"controls":{"wing":"stow"}})).status_code,409)
+        self.assertEqual(self.backend.actions,[{"wing":"deploy"}])
+
+    async def test_wings_parked_only_with_explicit_seat_and_one_fresh_turn(self):
+        self.backend.sample.update(airspeed_m_s=0.04, wing_state={"left": "stowed", "right": "locked", "debug": "SECRET"})
+        self.assertEqual((await self.post("turn", {"voice_transcript": "Deploy wings."})).status_code,409)
+        await self.armed()
+        r = await self.post("turn", {"voice_transcript": "Deploy wings."})
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json()["model_input"]["instruments"]["wing_state"],{"left": "stowed", "right": "locked"})
+        body={"ticket":r.json()["ticket"],"controls":{"wing":"deploy"}}
+        self.assertEqual((await self.post("execute",body)).status_code,200)
+        self.assertEqual((await self.post("execute",body)).status_code,409)
+        for bad in ({"wing":"drop"}, {"wing":"deploy","collective":0.5}):
+            self.assertEqual((await self.post("execute",await self.command_body(bad))).status_code,409)
+        self.backend.sample["weight_on_wheels"]=False
+        self.assertEqual((await self.post("execute",await self.command_body({"wing":"stow"}))).status_code,409)
+        self.assertEqual(self.backend.actions,[{"wing":"deploy"}])
+
     async def test_two_spoken_commands_execute_once_without_another_owner_tap(self):
         await self.armed()
         for controls in ({"pitch": .02, "yaw": 0}, {"pitch": 0, "roll": -.02}):
@@ -255,7 +298,13 @@ class Wire(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(set(payload.json()),{"instruments"})
             self.assertNotIn("gnss_xy_m",payload.json()["instruments"])
             self.assertEqual((await client.post(base+"paired-instruments",json={},headers=read)).status_code,409)
-            self.assertEqual((await client.post(base+"ui-status",json={},headers=OWNER)).json()["linked"],False)
+            ui = (await client.post(base+"ui-status",json={},headers=OWNER)).json()
+            self.assertFalse(ui["linked"])
+            self.assertTrue(ui["instrument_delivered"])
+            self.backend.live["clock_epoch"] += 1
+            ui = (await client.post(base+"ui-status",json={},headers=OWNER)).json()
+            self.assertFalse(ui["instrument_delivered"])
+            self.assertEqual((await client.post(base+"paired-instruments",json={},headers=read)).status_code,409)
             self.assertEqual(self.backend.live["authority"],"manual")
             self.assertEqual(self.backend.actions,[])
 
