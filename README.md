@@ -2,9 +2,20 @@
 
 **Meridian on an Android phone or tablet. The physics runs remotely; you choose who takes the controls.**
 
-Pick a vehicle and fly it yourself from the cockpit or chase camera. Earlier previews demonstrated voice-guided AI piloting; the strict voice connection is still local-only. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without a desktop PC running; that’s the physics rate, not the device’s frame rate.
+Pick a vehicle and fly it yourself from the cockpit or chase camera. An earlier Azure preview verified instrument sharing under Manual control. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without a desktop PC running; that’s the physics rate, not the device’s frame rate.
 
 [VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting results](#live-piloting) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
+
+## Mobile build verified offline · 19 December 2026
+
+The [current test checklist](docs/RUN-NOTES-AND-TESTS.md#phantom-a10-d--19-december-2026) covers the next Azure connection and physical Android checks. The Phantom starts in Manual with Engine off. **Share instruments** allows a paired reader to receive instruments while the operator keeps control.
+
+<table>
+<tr><th>Phone · 360 × 800</th><th>Tablet · 900 × 1170</th></tr>
+<tr><td><a href="docs/media/manual-2026-12-19/phone.png"><img src="docs/media/manual-2026-12-19/phone.png" width="260" alt="Phone view of Phantom climbing through 64.30 m with all four fan speeds visible"></a></td><td><a href="docs/media/manual-2026-12-19/tablet.png"><img src="docs/media/manual-2026-12-19/tablet.png" width="445" alt="Tablet view of Phantom at 12.02 m clearance with Roll 0.06 and Engine on"></a></td></tr>
+</table>
+
+These browser captures show recorded Manual flight samples from the offline Meridian solver. The **FAN RPM** header follows front left, front right, rear left, rear right. Open either image for full resolution.
 
 ## Android tablet: what Meridian looks like now
 
@@ -28,7 +39,7 @@ Original captures from 18 December. The tablet could still explore scenery after
 
 ## Live piloting
 
-Choose [Vercel Sandbox or an Azure VM](docs/HOSTING-AND-MODEL-CONNECTIONS.md) for the solver and protected Mobile viewer. The **OpenAI API is a separate model-provider option**, not a hosting choice or a source of pilot authority. The strict pilot boundary is currently local-only; the human keeps the world view and final authority.
+Choose [Vercel Sandbox or an Azure VM](docs/HOSTING-AND-MODEL-CONNECTIONS.md) for the solver and protected Mobile viewer. The **OpenAI API is a separate model-provider option**, not a hosting choice or a source of pilot authority. The operator retains the world view and decides whether to grant control.
 
 **Verified on 19 December:** A manually flown Phantom A10-D reached central Meridian in the Azure phone preview. The live HUD showed 2,345.77 m clearance and 34.86 m/s ground speed over Meridian. The earlier AI flights used a different pilot connection.
 
