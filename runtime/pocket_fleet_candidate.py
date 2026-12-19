@@ -88,6 +88,9 @@ def run():
     import proving_access
     proving_access.register()
     from vtx import live_server as srv, player_position
+    if a.strict_voice:
+        from pocket_propulsion_interlock import install_mobile_propulsion_interlock
+        install_mobile_propulsion_interlock()
     import meridian_grade, meridian_freight, r6_placement, harpie_visual, mission_authority
     import pilot_boundary
     r6_placement.install(srv)

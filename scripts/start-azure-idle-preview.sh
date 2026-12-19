@@ -25,10 +25,10 @@ web="vtx-voice-check-web-$id"
 cleanup(){ systemctl stop "$web" "$solver" 2>/dev/null || :; }
 trap cleanup EXIT
 install -d -o azureuser -g azureuser "$root"
-find "$d/solver" -mindepth 1 -maxdepth 1 ! -name public ! -name pocket_fleet_candidate.py ! -name voice_pilot_boundary.py -exec cp -a --reflink=auto -t "$root" -- {} +
+find "$d/solver" -mindepth 1 -maxdepth 1 ! -name public ! -name pocket_fleet_candidate.py ! -name voice_pilot_boundary.py ! -name pocket_propulsion_interlock.py -exec cp -a --reflink=auto -t "$root" -- {} +
 cp -a --reflink=auto "$w/public-voice" "$root/public"
 chown -R azureuser:azureuser "$root/public"
-install -o azureuser -g azureuser -m 0644 "$w/runtime/pocket_fleet_candidate.py" "$w/runtime/voice_pilot_boundary.py" "$root/"
+install -o azureuser -g azureuser -m 0644 "$w/runtime/pocket_fleet_candidate.py" "$w/runtime/voice_pilot_boundary.py" "$w/runtime/pocket_propulsion_interlock.py" "$root/"
 systemd-run --quiet --unit="$solver" -p User=azureuser -p NoNewPrivileges=yes -p RuntimeMaxSec=900 --setenv=PYTHONDONTWRITEBYTECODE=1 --setenv="VTX_VOICE_READER_SHA256=$reader_digest" --setenv="VTX_PARKED_HOST_SHA256=$parked_digest" -- "$d/.venv/bin/python" "$root/pocket_fleet_candidate.py" --root "$root" --session "$session" --fleet-preview --strict-voice --azure-preview-origin "https://$h"
 for i in $(seq 1 90); do
   [ ! -s "$session/voice-host.json" ] || break

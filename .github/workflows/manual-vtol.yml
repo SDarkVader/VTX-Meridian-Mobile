@@ -54,5 +54,12 @@ jobs:
           set -euo pipefail
           test "$(git -C pinned-r10 rev-parse HEAD)" = 21a5d683df6851835d1ffb3f19b076997356b563
           mkdir -p pinned-r10/docs/phantom
-          export PYTHONPATH="$PWD/pinned-r10/src"
+          export PYTHONPATH="$PWD/pinned-r10/src:$PWD/runtime"
           node tests/vtol_gate_inputs.mjs pinned-r10/public/phantom-command-queue.js             | python tests/test_manual_vtol_gate.py
+      - name: Verify the Mobile Engine Off and Road-to-VTOL contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/pinned-r10/src:$PWD/runtime"
+          python tests/test_offline_propulsion_interlock.py
+          python tests/test_road_vtol_path.py
