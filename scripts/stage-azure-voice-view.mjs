@@ -94,6 +94,12 @@ try{
    pocketManualStart=null;
    phantomPanel.acceptPocketManualRun(requestedRun);
   }`);
+  smoothed=replaceOnce(smoothed,"time_scale:+$('scale').value,airframe_variant:variant,label:'Map-selected live ground-to-ground attempt'",
+    "time_scale:phantom&&$('pilot').value==='manual'?1:+$('scale').value,airframe_variant:variant,label:'Map-selected live ground-to-ground attempt'");
+  smoothed=replaceOnce(smoothed," const r=await api('/api/retry',{expected_previous_run_id:last?.end_summary?.run_id,authority,time_scale:authority==='colin'?.02:.1,",
+    ` const retryVariant=last?.end_summary?.position?.variant??last?.end_summary?.mission?.airframe_variant??
+    (last?.end_summary?.run_id===last?.run_id?last?.observation?.configuration?.airframe_variant:undefined);
+ const r=await api('/api/retry',{expected_previous_run_id:last?.end_summary?.run_id,authority,time_scale:authority==='colin'?.02:String(retryVariant??'').startsWith('phantom')?1:.1,`);
   smoothed=replaceOnce(smoothed,physical,` const exteriorOffset=pocketExteriorOffset({
    mode:cameraMode,model,raw:truth,exactPhantom:exactPhantom&&!rideEnabled&&!boatViewId,
    live:last?.active&&!last?.paused&&!replayFrames,sampleAgeMs:now-latestTruthReceivedMs,
