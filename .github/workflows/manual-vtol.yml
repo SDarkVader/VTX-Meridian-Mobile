@@ -2,7 +2,7 @@ name: Manual VTOL regression
 
 on:
   push:
-    branches: [fix/azure-voice-seat-and-chase-camera]
+    branches: [fix/azure-voice-seat-and-chase-camera, fix/mobile-manual-regressions]
   pull_request:
   workflow_dispatch:
 
@@ -32,6 +32,8 @@ jobs:
             /src/
             /inputs/
             /native/runtime/
+            /public/app.js
+            /public/phantom-controls.js
             /public/phantom-command-queue.js
             /public/assets/phantom-a10b-visual.glb
             /evidence/source/airframe_ledger_r6.json
@@ -63,3 +65,10 @@ jobs:
           export PYTHONPATH="$PWD/pinned-r10/src:$PWD/runtime"
           python tests/test_offline_propulsion_interlock.py
           python tests/test_road_vtol_path.py
+      - name: Check Manual Start and repeated Retry at 1.0x
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/pinned-r10/src:$PWD/runtime"
+          node tests/test_pocket_manual_lifecycle.mjs pinned-r10/public
+          node tests/pocket_manual_speed_inputs.mjs pinned-r10/public | python tests/test_manual_retry_speed_runtime.py
