@@ -237,6 +237,87 @@ class Wire(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.post("instruments", {})).status_code, 409)
         self.assertEqual(self.backend.actions, [])
 
+    async def test_retry_and_clock_change_drop_waiting_immediately(self):
+        for field, value in (("run_id", "retry"), ("epoch", 2), ("clock_epoch", 3)):
+            with self.subTest(field=field):
+                self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 200)
+                self.assertEqual((await self.post("instruments", {})).status_code, 200)
+                self.backend.live[field] = value
+                status = (await self.post("ui-status", {}, OWNER)).json()
+                self.assertFalse(status["reading"])
+                self.assertFalse(status["linked"])
+                self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        self.assertFalse(self.backend.actions)
+
+    async def test_new_share_requires_new_read_and_link_lapse_allows_reshare(self):
+        async def ui():
+            return (await self.post("ui-status", {}, OWNER)).json()
+        status = await ui()
+        binding = {k: status[k] for k in ("run_id", "epoch", "clock_epoch")}
+        offer = dict(run_id=status["run_id"], epoch=status["epoch"], authority="colin")
+        self.assertEqual((await self.post("observe-grant", binding, OWNER)).status_code, 200)
+        self.assertFalse((await ui())["can_reshare"])
+        self.now += 15
+        self.assertTrue((await ui())["can_reshare"])
+        self.assertEqual((await self.post("instruments", {})).status_code, 200)
+        self.assertTrue((await ui())["linked"])
+        self.assertEqual((await self.post("observe-grant", binding, OWNER)).status_code, 200)
+        self.assertFalse((await ui())["linked"])
+        self.assertEqual((await self.post("toggle", offer, OWNER)).status_code, 409)
+        self.assertEqual((await self.post("instruments", {})).status_code, 200)
+        self.now += 15
+        self.assertTrue((await ui())["can_reshare"])
+        self.assertEqual((await self.post("toggle", offer, OWNER)).status_code, 409)
+        self.now += 74
+        self.assertEqual((await self.post("instruments", {})).status_code, 200)
+        self.now += 1
+        self.assertFalse((await ui())["linked"])
+        self.assertFalse((await ui())["reading"])
+        self.assertEqual((await self.post("toggle", offer, OWNER)).status_code, 409)
+        for field in binding:
+            stale = {**binding, field: "previous" if field == "run_id" else 40}
+            self.assertEqual((await self.post("observe-grant", stale, OWNER)).status_code, 409)
+        self.assertFalse((await ui())["reading"])
+
+    async def test_run_changes_while_host_reads_cannot_link_next_flight(self):
+        await self.post("observe-grant", {}, OWNER)
+        observe = self.backend.observe
+        def changing():
+            sample = observe()
+            self.backend.live["run_id"] = "next"
+            return sample
+        self.backend.observe = changing
+        self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        status = (await self.post("ui-status", {}, OWNER)).json()
+        self.assertFalse(status["linked"] or status["reading"])
+
+    async def test_repeated_owner_handover_and_retry_reject_old_work(self):
+        previous_offer = None
+        for run in ("first", "first", "retry"):
+            if self.backend.live["run_id"] != run:
+                self.backend.live.update(run_id=run, epoch=1, clock_epoch=0)
+            self.backend.live["paused"] = False
+            self.assertEqual((await self.post("instruments", {})).status_code, 409)
+            self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 200)
+            offer = dict(run_id=run, epoch=self.backend.live["epoch"], authority="colin")
+            self.assertEqual((await self.post("toggle", offer, OWNER)).status_code, 409)
+            self.assertEqual((await self.post("instruments", {})).status_code, 200)
+            if previous_offer:
+                self.assertEqual((await self.post("toggle", previous_offer, OWNER)).status_code, 409)
+            granted = (await self.post("toggle", offer, OWNER)).json()
+            self.assertTrue(granted["ai_armed"])
+            self.assertFalse(granted["paused"])
+            ticket = await self.command_body()
+            self.now += 1
+            back = dict(run_id=run, epoch=granted["epoch"], authority="manual")
+            taken = (await self.post("toggle", back, OWNER)).json()
+            self.assertTrue(taken["paused"])
+            self.assertEqual(taken["authority"], "manual")
+            self.assertFalse(taken["reading"] or taken["linked"] or taken["ai_armed"])
+            self.assertEqual((await self.post("execute", ticket)).status_code, 409)
+            self.assertFalse(self.backend.actions)
+            previous_offer = offer
+
     async def test_azure_uses_direct_host_and_exact_origin(self):
         origin = "https://pilot-test.ukwest.cloudapp.azure.com"
         async def inner(*_):

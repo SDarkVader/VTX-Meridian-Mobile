@@ -1,5 +1,5 @@
 const prefix='/api/voice-seat/';
-let status, busy=false, enabled=false, lastError='';
+let status, busy=false, enabled=false, lastError='', refreshId=0;
 let button, feedback;
 const head=new URL(location.href);
 const canRun=head.protocol==='https:'&&document.body.classList.contains('vtx-pocket');
@@ -14,10 +14,17 @@ export function seatUi(s){
   if(s.ai_armed)return {label:'Take back control',path:'toggle',authority:'manual',disabled:false};
   if(s.authority!=='manual')return {label:'AI seat unavailable',disabled:true};
   if(s.linked)return {label:'Give AI control',path:'toggle',authority:'colin',disabled:false};
+  if(s.can_reshare)return {label:'Share again',path:'observe-grant',disabled:false};
   if(s.instrument_delivered)return {label:'Instruments shared',disabled:true};
   return s.reading
     ?{label:'Waiting for AI',disabled:true}
     :{label:'Share instruments',path:'observe-grant',disabled:false};
+}
+export function seatPayload(view,s){
+  if(view.path==='toggle')return {run_id:s.run_id,epoch:s.epoch,authority:view.authority};
+  if(view.path==='observe-grant'&&Number.isInteger(s.clock_epoch))
+    return {run_id:s.run_id,epoch:s.epoch,clock_epoch:s.clock_epoch};
+  return {};
 }
 export function placeEngineSlot(row,engine){
   if(!row||!engine)return false;
@@ -36,8 +43,7 @@ function mount(){
       if(!event.isTrusted||busy)return;
       const view=seatUi(status);
       if(!view.path||view.disabled)return;
-      const payload=view.path==='toggle'?{run_id:status.run_id,epoch:status.epoch,authority:view.authority}:{};
-      await act(view.path,payload);
+      await act(view.path,seatPayload(view,status));
     });
     feedback=document.createElement('span');feedback.className='pocket-voice-feedback';
     feedback.setAttribute('role','status');feedback.hidden=true;
@@ -54,24 +60,27 @@ function mount(){
   feedback.hidden=!lastError;
 }
 async function refresh(){
+  const id=++refreshId;
   try{
-    status=await send('ui-status');
+    const next=await send('ui-status');
+    if(id!==refreshId)return;
+    if(status?.run_id!==next.run_id||lastError==='AI seat unavailable')lastError='';
+    status=next;
     enabled=true;
   }catch{
-    if(!enabled)return;
+    if(id!==refreshId||!enabled)return;
     status=null;lastError='AI seat unavailable';
   }
   mount();
 }
 async function act(path,payload){
+  ++refreshId;
   busy=true;lastError='';mount();
   try{await send(path,payload);}catch{lastError='AI seat request refused';}
   finally{await refresh();busy=false;mount();}
 }
 if(canRun){
   await refresh();
-  if(enabled){
-    document.addEventListener('vtx-aircraft-state',mount);
-    setInterval(()=>{if(!busy&&!document.hidden)void refresh();},1200);
-  }
+  document.addEventListener('vtx-aircraft-state',mount);
+  setInterval(()=>{if(!busy&&!document.hidden)void refresh();},1200);
 }

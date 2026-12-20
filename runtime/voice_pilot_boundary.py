@@ -162,26 +162,42 @@ class VoiceBoundary:
         self.usable(turn)
         return turn
 
-    def observation_binding(self):
-        state = self.backend.state()
+    def observation_binding(self, state=None):
+        if state is None:
+            state = self.backend.state()
         if not (state["active"] is True and state["phantom"] is True and
                 state["authority"] == "manual" and state["owner"] is None and state["pending"] is None):
             raise Refused()
         return (state["run_id"], state["epoch"], state["clock_epoch"])
 
+    def current_grant(self, state):
+        # Use one flight snapshot for both the owner display and reader admission.
+        grant = self.read_grant
+        if grant is None:
+            return None
+        try:
+            if self.clock() < grant[1] and self.observation_binding(state) == grant[0]:
+                return grant
+        except Refused:
+            pass
+        self.read_grant = self.last_read = None
+        return None
+
     def linked(self, state):
-        return bool(self.last_read and self.last_read[0] == state["run_id"] and
-                    self.last_read[1] == state["epoch"] and self.last_read[2] == state["clock_epoch"] and
+        grant = self.current_grant(state)
+        return bool(grant and self.last_read and self.last_read[:3] == grant[0] and
                     self.clock() - self.last_read[3] < LINK_TTL)
 
     def ui_status(self):
         valid, seat, _, state = self.bound()
         active = state["active"] is True and state["phantom"] is True
+        linked = self.linked(state)
+        grant = self.read_grant
         return {"active": active, "authority": state["authority"], "paused": state["paused"],
-                "run_id": state["run_id"], "epoch": state["epoch"], "linked": active and self.linked(state),
-                "reading": bool(self.read_grant and self.clock() < self.read_grant[1]),
-                "instrument_delivered": active and state["authority"] == "manual" and self.instrument_receipt ==
-                    (state["run_id"], state["epoch"], state["clock_epoch"]),
+                "run_id": state["run_id"], "epoch": state["epoch"], "clock_epoch": state["clock_epoch"],
+                "linked": linked, "reading": grant is not None,
+                "can_reshare": bool(grant and not linked and self.clock() >= grant[1] - READ_TTL + LINK_TTL),
+                "instrument_delivered": bool(grant and self.instrument_receipt == grant[0]),
                 "ai_armed": valid and bool(self.seat) and seat == self.seat}
 
     async def toggle(self, body):
@@ -236,27 +252,29 @@ class VoiceBoundary:
                 return await self.toggle(body)
             if path == PREFIX + "/observe-grant":
                 # An explicit owner grant for instruments, not for the pilot seat.
-                if body:
+                binding = self.observation_binding()
+                # Older clients send {}. A scoped tap must still match the displayed flight.
+                if body and (type(body.get("epoch")) is not int or type(body.get("clock_epoch")) is not int
+                             or body != dict(zip(("run_id", "epoch", "clock_epoch"), binding))):
                     raise Refused()
-                self.read_grant = (self.observation_binding(), self.clock() + READ_TTL)
+                self.last_read = self.instrument_receipt = None
+                self.read_grant = (binding, self.clock() + READ_TTL)
                 return {"instruments_only": True, "expires_in_s": READ_TTL}
-            if path == PAIRED_INSTRUMENTS:
-                grant = self.read_grant
-                if body or self.instrument_delivered or not grant or self.clock() >= grant[1] or self.observation_binding() != grant[0]:
+            if path in (PAIRED_INSTRUMENTS, PREFIX + "/instruments"):
+                paired = path == PAIRED_INSTRUMENTS
+                if body or (paired and self.instrument_delivered):
                     raise Refused()
-                reading = project(self.backend.observe())
-                if self.observation_binding() != grant[0]:
-                    raise Refused()
-                self.instrument_delivered = True
-                self.instrument_receipt = grant[0]
-                return {'instruments': reading}
-            if path == PREFIX + "/instruments":
-                grant = self.read_grant
-                if body or not grant or self.clock() >= grant[1] or self.observation_binding() != grant[0]:
+                grant = self.current_grant(self.backend.state())
+                if grant is None:
                     raise Refused()
                 instruments = project(self.backend.observe())
-                _, _, _, state = self.bound()
-                self.last_read = (state["run_id"], state["epoch"], state["clock_epoch"], self.clock())
+                if self.current_grant(self.backend.state()) is not grant:
+                    raise Refused()
+                if paired:
+                    self.instrument_delivered = True
+                    self.instrument_receipt = grant[0]
+                else:
+                    self.last_read = (*grant[0], self.clock())
                 return {"instruments": instruments}
             if path == PREFIX + "/arm":
                 valid, seat, _, state = self.bound()
