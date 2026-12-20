@@ -1,7 +1,8 @@
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {readFileSync as read} from 'node:fs';
-import {cpSync,mkdtempSync,rmSync} from 'node:fs';
+import {writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -13,10 +14,21 @@ const stage=read(process.argv[3]??join(root,'scripts/stage-azure-voice-view.mjs'
 const fixture=mkdtempSync(join(tmpdir(),'vtx-manual-ci-'));
 let panelSource;
 try {
- cpSync(join(source,'phantom-controls.js'),join(fixture,'phantom-controls.js'));
- execFileSync('git',['apply','--whitespace=nowarn','--include=phantom-controls.js',
-   join(root,'releases/mobile-cockpit-r10/approved.patch')],{cwd:fixture});
- panelSource=read(join(fixture,'phantom-controls.js'),'utf8');
+ const release=join(root,'releases/mobile-cockpit-r10');
+ const manifest=JSON.parse(read(join(release,'manifest.json'),'utf8'));
+ const expected=manifest.files['phantom-controls.js'];
+ const sha=s=>createHash('sha256').update(s).digest('hex');
+ const original=read(join(source,'phantom-controls.js'),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(original),expected.input_lf,'Pinned stock Phantom panel bytes');
+ const patch=read(join(release,'approved.patch'),'utf8').replaceAll('\r\n','\n');
+ const sections=patch.split(/(?=^--- a\/)/m);
+ const section=sections.find(s=>s.startsWith('--- a/phantom-controls.js\n+++ b/phantom-controls.js\n'));
+ assert.ok(section,'Approved Phantom panel patch');
+ const target=join(fixture,'phantom-controls.js');
+ writeFileSync(target,original);
+ execFileSync('patch',['--batch','--fuzz=0','--no-backup-if-mismatch',target],{cwd:fixture,input:section});
+ panelSource=read(target,'utf8');
+ assert.equal(sha(panelSource),expected.output,'Approved staged Phantom panel bytes');
 } finally {rmSync(fixture,{recursive:true,force:true});}
 const a=stage.indexOf('  const anchors=[')+'  const anchors='.length;
 for(const [from,to] of vm.runInNewContext(stage.slice(a,stage.indexOf('\n  ];',a)+4))){
