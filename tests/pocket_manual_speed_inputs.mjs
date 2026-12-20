@@ -1,0 +1,34 @@
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const source=resolve(process.argv[2]??'pinned-r10/public');
+const root=fileURLToPath(new URL('..',import.meta.url));
+const stage=readFileSync(process.argv[3]??join(root,'scripts/stage-azure-voice-view.mjs'),'utf8');
+let app=readFileSync(join(source,'app.js'),'utf8');
+const a=stage.indexOf('  smoothed=replaceOnce(smoothed,"time_scale:+');
+if(a!==-1)app=vm.runInNewContext(stage.slice(a,stage.indexOf('  smoothed=replaceOnce(smoothed,physical,',a))+';smoothed',{
+ smoothed:app,replaceOnce(s,x,y){assert.equal(s.split(x).length,2);return s.replace(x,()=>y)}
+});
+const startLine=app.split('\n').find(l=>l.includes("label:'Map-selected live ground-to-ground attempt'"));
+const startExpr=startLine.slice(startLine.indexOf('time_scale:')+'time_scale:'.length,startLine.indexOf(',airframe_variant:variant'));
+const retryLine=app.split('\n').find(l=>l.includes("const r=await api('/api/retry'"));
+const retryExpr=retryLine.slice(retryLine.indexOf('time_scale:')+'time_scale:'.length,retryLine.indexOf(',stability_assist:'));
+const pos=app.indexOf(' const retryVariant=');
+const retryDecl=pos===-1?'':app.slice(pos,app.indexOf(retryLine,pos));
+const start=(phantom,pilot,speed)=>vm.runInNewContext(startExpr,{phantom,$:key=>({value:key==='pilot'?pilot:speed})});
+const retry=(authority,last)=>vm.runInNewContext(retryDecl+';'+retryExpr,{authority,last});
+const info=(variant,extra={},run_id='old',end_run='old')=>({run_id,end_summary:{run_id:end_run,...extra},observation:{configuration:{airframe_variant:variant}}});
+const outgoing={start:start(true,'manual','0.1'),retry:retry('manual',info('phantom-a10d'))};
+assert.deepEqual(outgoing,{start:1,retry:1},'Mobile Manual Phantom Start and Retry must both send 1.0×');
+assert.equal(start(true,'manual','0.8'),1);
+assert.equal(start(false,'manual','0.8'),.8);
+assert.equal(start(true,'colin','0.4'),.4);
+assert.equal(retry('manual',info('r6',{position:{variant:'phantom-a10d'}})),1);
+assert.equal(retry('manual',info('r6',{mission:{airframe_variant:'phantom-a10d'}})),1);
+assert.equal(retry('manual',info('phantom-a10d',{position:{variant:'r6'}})),.1);
+assert.equal(retry('manual',info('phantom-a10d',{},'different')),.1);
+assert.equal(retry('manual',info('r6')),.1);
+assert.equal(retry('colin',info('phantom-a10d')),.02);
+console.log(JSON.stringify(outgoing));

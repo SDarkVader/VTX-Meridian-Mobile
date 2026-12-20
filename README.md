@@ -2,13 +2,28 @@
 
 **Meridian on an Android phone or tablet. The physics runs remotely; you choose who takes the controls.**
 
-Pick a vehicle and fly it yourself from the cockpit or chase camera. An earlier Azure preview verified instrument sharing under Manual control. The browser draws the world and shows the instruments. The remote MuJoCo solver steps at **400 Hz** without a desktop PC running; that’s the physics rate, not the device’s frame rate.
+Pick a vehicle and fly it from the cockpit or chase camera. The browser draws Meridian and displays the instruments. The remote MuJoCo solver runs at 400 Hz. The operator can share instruments, grant the pilot seat and take back control.
 
-[VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting results](#live-piloting) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
+[VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting](#live-piloting) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
+
+## Phantom A10-D · Flight review · 20 December 2026
+
+**The second flight landed on all four feet at 0.228 m/s down.** The pilot recovered from a left turn, held a hover and stepped down from 56 m. A subsequent horizontal departure and Steve’s independent Manual takeoff confirmed both control paths. Cockpit stutter, limited forward view and reconnect delays remain open.
+
+[Entry 003 · recovery and landing](docs/training/003-phantom-vtol-recovery.md) · [Flight media](docs/media/2026-12-20/) · [Known issues and checks](docs/RUN-NOTES-AND-TESTS.md#flight-review)
+
+[![Phantom VTOL recovery, selected height samples](docs/media/2026-12-20/003-recovery.svg)](docs/training/003-phantom-vtol-recovery.md)
+
+<table>
+<tr><th>Manual cockpit</th><th>Climb</th><th>Meridian descent</th></tr>
+<tr><td><a href="docs/media/2026-12-20/cockpit-manual-start.jpg"><img width="233" src="docs/media/2026-12-20/cockpit-manual-start.jpg" alt="Manual runway view at engine off"></a></td><td><a href="docs/media/2026-12-20/manual-climb.jpg"><img width="233" src="docs/media/2026-12-20/manual-climb.jpg" alt="Phantom climbing over the runway"></a></td><td><a href="docs/media/2026-12-20/manual-city-descent.jpg"><img width="233" src="docs/media/2026-12-20/manual-city-descent.jpg" alt="Phantom descending among city towers"></a></td></tr>
+</table>
+
+These phone references show the control layout. Both [flight clips](docs/media/2026-12-20/) belong to [Entry 002 · horizontal departure and right turn](docs/training/002-phantom-horizontal-flight.md). The recovery above is documented by the recorder.
 
 ## Mobile build verified offline · 19 December 2026
 
-The [current test checklist](docs/RUN-NOTES-AND-TESTS.md#phantom-a10-d--19-december-2026) covers the next Azure connection and physical Android checks. The Phantom starts in Manual with Engine off. **Share instruments** allows a paired reader to receive instruments while the operator keeps control.
+The [19 December test checklist](docs/RUN-NOTES-AND-TESTS.md#phantom-a10-d--19-december-2026) covers the planned Azure connection and physical Android checks. The Phantom starts in Manual with Engine off. **Share instruments** allows a paired reader to receive instruments while the operator keeps control.
 
 <table>
 <tr><th>Phone · 360 × 800</th><th>Tablet · 900 × 1170</th></tr>

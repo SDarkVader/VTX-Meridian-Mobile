@@ -106,6 +106,18 @@ def checked_controls(raw):
     return {k: float(v) for k, v in raw.items()}
 
 
+# Reuse R10 limits and enum validation. No pilot-supplied envelope fields or PTI.
+def flight_controls(raw):
+    from vtx.phantom.controls import PhantomAction, COMMAND_FIELDS
+    if type(raw) is not dict or not raw or not raw.keys() <= {*COMMAND_FIELDS, "airbrake"}:
+        raise Refused()
+    if any(v is None for v in raw.values()):
+        raise Refused()
+    action = PhantomAction.model_validate({"schema": "phantom-fbw-1", "authority": "colin",
+                                           "reason": "Operator voice setpoint", **raw}, strict=True)
+    return {k: getattr(action, k) for k in raw}
+
+
 @dataclass
 class Turn:
     id: str
@@ -116,7 +128,7 @@ class Turn:
 
 
 class VoiceBoundary:
-    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None, instrument_reader_sha256=None, parked_host_sha256=None):
+    def __init__(self, backend, owner_token, voice_host_token, clock=time.monotonic, *, public_origin=None, browser_authorized=None, instrument_reader_sha256=None, parked_host_sha256=None, flight_host_sha256=None):
         if not owner_token or not voice_host_token or owner_token == voice_host_token:
             raise ValueError("Separate owner and voice host credentials are required")
         self.backend, self.clock = backend, clock
@@ -135,6 +147,14 @@ class VoiceBoundary:
                 hashlib.sha256(self.host_auth).digest(), hashlib.sha256(self.owner_auth).digest())
         ):
             raise ValueError("Parked control requires a distinct credential and exact HTTPS origin")
+        self.flight_digest = bytes.fromhex(flight_host_sha256) if flight_host_sha256 else None
+        if self.flight_digest is not None and (
+            len(self.flight_digest) != 32 or not public_origin or not public_origin.startswith("https://")
+            or self.flight_digest in (self.instrument_reader_digest, self.parked_host_digest,
+                hashlib.sha256(self.host_auth).digest(), hashlib.sha256(self.owner_auth).digest())
+        ):
+            raise ValueError("Flight requires a distinct credential and exact HTTPS origin")
+        self.receipt = None
         self.instrument_delivered = False
         self.instrument_receipt = None
         self.read_grant = self.last_read = self.seat = self.turn = None
@@ -226,8 +246,15 @@ class VoiceBoundary:
             raise
         return self.ui_status()
 
-    async def call(self, path, body, *, parked_only=False):
+    async def call(self, path, body, *, parked_only=False, flight=False):
         async with self.lock:
+            if flight and path == PREFIX + "/receipt":
+                seat, _ = self.usable()
+                if (set(body) != {"ticket"} or not self.receipt or self.receipt[0].seat != seat
+                        or type(body["ticket"]) is not str
+                        or not hmac.compare_digest(body["ticket"].encode(), self.receipt[0].id.encode())):
+                    raise Refused()
+                return self.backend.readback(self.receipt[1])
             if path == PREFIX + "/ui-status":
                 if body:
                     raise Refused()
@@ -295,19 +322,22 @@ class VoiceBoundary:
                 t = self.consume(body.get("ticket"))
                 if set(body) != {"ticket", "controls"}:
                     raise Refused()
-                controls = checked_controls(body["controls"])
+                controls = flight_controls(body["controls"]) if flight else checked_controls(body["controls"])
                 if parked_only and "wing" not in controls:
                     raise Refused()
                 if not controls:
                     return {"accepted": False}
                 # No await between checking the seat and admitting the one-use input.
-                if "wing" in controls:
+                if not flight and "wing" in controls:
                     sample = self.backend.observe()
                     airspeed = sample.get("airspeed_m_s")
                     if sample.get("weight_on_wheels") is not True or not number(airspeed) or not 0 <= airspeed <= 0.5:
                         raise Refused()
                 self.usable(t)
-                self.backend.submit(t.seat, t.observation_id, controls)
+                result = self.backend.submit(t.seat, t.observation_id, controls)
+                if flight:
+                    self.receipt = (t, result["sequence"])
+                    return {"accepted": True, "sequence": result["sequence"], "apply_t_s": result["apply_t_s"]}
                 return {"accepted": True}
             raise Refused()
 
@@ -323,6 +353,8 @@ class VoiceBoundary:
             owner = len(headers) == 1 and hmac.compare_digest(headers[0], self.owner_auth)
             parked_host = self.parked_host_digest is not None and any(
                 hmac.compare_digest(hashlib.sha256(v).digest(), self.parked_host_digest) for v in headers)
+            flight = self.flight_digest is not None and any(
+                hmac.compare_digest(hashlib.sha256(v).digest(), self.flight_digest) for v in headers)
             path = scope.get("path", "")
             # Cookie authentication is only for the HTTPS owner UI, with an exact
             # same-origin POST and the stock HttpOnly browser credential. No
@@ -337,13 +369,14 @@ class VoiceBoundary:
             legacy = (normalized.startswith("/api/pilot/") or normalized in {"/api/pilot", "/api/objective", "/mcp"}
                       or path.startswith("/mcp/")) and normalized != "/api/pilot/status"
             boundary_path = path == PREFIX or path.startswith(PREFIX + "/")
-            if scope["type"] == "websocket" and (host or paired or parked_host or legacy or boundary_path):
+            if scope["type"] == "websocket" and (flight or host or paired or parked_host or legacy or boundary_path):
                 return await send({"type": "websocket.close", "code": 1008})
             if scope["type"] != "http":
                 return await inner(scope, receive, send)
-            if legacy or host or paired or parked_host or boundary_path:
+            if legacy or flight or host or paired or parked_host or boundary_path:
                 authorized = (scope.get("method") == "POST" and not scope.get("query_string") and
-                              (((host or parked_host) and not paired and len(headers) == 1 and path in HOST_PATHS) or
+                              ((flight and len(headers) == 1 and path in HOST_PATHS | {PREFIX + "/receipt"}) or
+                               ((host or parked_host) and self.flight_digest is None and not paired and len(headers) == 1 and path in HOST_PATHS) or
                                (owner and not paired and path in OWNER_PATHS) or
                                (paired and len(headers) == 1 and path == PAIRED_INSTRUMENTS)))
                 if self.public_host is not None:
@@ -366,7 +399,7 @@ class VoiceBoundary:
                         if len(chunks) > BODY_LIMIT:
                             raise Refused()
                         more = message.get("more_body", False)
-                    data = await self.call(path, strict_json(chunks), parked_only=parked_host)
+                    data = await self.call(path, strict_json(chunks), parked_only=parked_host, flight=flight)
                 except Exception:
                     # Never give the voice host an internal exception, game state or URL.
                     return await response(scope, receive, send, {"error": "Voice operation refused"}, 409)
@@ -401,7 +434,13 @@ class MeridianAdapter:
         await self.srv.operator({"run_id": run, "authority": "manual", "paused": True})
 
     def observe(self):
-        return self.srv.get_lab().sensor_observation()
+        import numpy as np
+        sample = dict(self.srv.get_lab().sensor_observation())
+        # R10 reports joint-derived readings as numpy.float64.
+        for key in ("fan_rpm", "leg_extension_m"):
+            if isinstance(sample.get(key), list):
+                sample[key] = [float(x) if type(x) is np.float64 else x for x in sample[key]]
+        return sample
 
     def submit(self, seat, observation_id, controls):
         run, epoch, owner = seat
@@ -411,3 +450,15 @@ class MeridianAdapter:
         action = self.srv.parse_action(body)
         result = self.srv.get_lab().accept_action(action)
         self.srv._record_accepted_action(body, result)
+        return result
+
+    def readback(self, sequence):
+        lab = self.srv.get_lab()
+        row = next((r for r in reversed(lab.action_log) if r["sequence"] == sequence), None)
+        if row is None:
+            raise Refused()
+        from vtx.phantom.controls import COMMAND_FIELDS
+        return {"sequence": sequence, "applied": bool(row.get("applied")),
+                "cancelled": bool(row.get("cancelled")),
+                "setpoints": {k: lab.aircraft.fcc.cmd.get(k) for k in (*COMMAND_FIELDS, "airbrake")},
+                "instruments": project(self.observe())}

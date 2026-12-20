@@ -2,6 +2,39 @@
 
 This page records what was measured and what still needs a check. The front page stays focused on the project.
 
+<a id="flight-review"></a>
+
+## Phantom A10-D · 20 December 2026
+
+[Flight record 003](training/003-phantom-vtol-recovery.md) · [Earlier right-turn flight](training/002-phantom-horizontal-flight.md) · [Clips and screenshots](media/2026-12-20/)
+
+The Azure session produced seven recorded runs and four departures. The second departure ended in a controlled VTOL landing. A later AI horizontal takeoff and a separate Manual takeoff both reached sustained flight. Both ended in impacts. The operator reported severe cockpit stutter and restricted visibility while flying manually. The outside camera looked smoother to him.
+
+### Open issues in test order
+
+1. **Cockpit stutter.** The staged cockpit follows sampled cabin transforms. [Exterior smoothing](../voice-ui/pocket-exterior-pose.mjs) applies to chase and free views. The viewer schedules its next poll 200 ms after the previous request completes and caps rendering at 30 fps. At 80 m/s the aircraft travels at least 16 m between poll starts. This could explain visible steps even when frames render regularly. Repeat the same runway pass on one phone with `?timing=1` in cockpit and chase. Record p95 frame intervals, request duration, fresh-sample gaps and missed samples alongside camera pose. Compare the same flight segment before changing physics or camera code.
+2. **Forward visibility and pitch.** In [75093](media/2026-12-20/cockpit-manual-start.jpg) the app occupies about 1,297 vertical pixels of the original portrait capture. The world occupies about 565 px (44%). Only about 371 px (29%) lie above the main instruments, before the temporary notice. The pitch angle is small and easy to miss. Try a compact instrument strip, remove repeated readings and move notices clear of the horizon. Keep pitch in degrees, radar, vertical speed, power warnings and Take back legible. Test with controls open on phone and tablet. Restore the requested downward view for landing checks.
+3. **Snap to centre.** Pitch, roll and yaw use normalised 0.02 steps with a central snap through ±0.04. The pilot finds fine corrections difficult. Sweep both ways in 0.02 steps and compare touch, submitted and held values around zero. Compare a narrower snap range with the current one and measure unintended releases before changing it.
+4. **Waiting for AI and Retry.** The observer saw waits of roughly a minute, a repeated token prompt and interruption during voice use. Reconnection succeeded. Timings for the prompt and voice transport are incomplete. Record sign-in state, read grant, first valid instrument read, seat assignment, pause state, ticket and applied receipt separately on Retry, refresh and voice interruption. Preserve valid pairing where possible. Always require a fresh grant for a new run and discard stale commands. Test takeover with the link absent. A moving aircraft can be following held inputs.
+5. **Power and control loss.** On the first flight the power limit preceded the brake by 59.120 s. At 10% buffer charge, 600 kW of generation left 722.1 kW unmet. Replay the same pre-limit state with and without brake, then vary starting charge. Compare thermal limits, requested and delivered power, fan RPM and attitude. A battery fault remains unconfirmed.
+
+### What this checkpoint contains
+
+- Repeated Manual Start and Retry at 1×, an opt-in [full flight host](STRICT-VOICE-PILOT.md#flight-host), and a one-hour limit for each of the Azure solver and web services. The limit does not extend read grants or pilot tickets.
+- [Scene loading](../scripts/scene-loader.js) separates response headers and body deadlines. World requests allow 20 s and 90 s respectively. Telemetry allows 12 s each. Up to four attempts recover from transient errors. Sign-in failures and world mismatches stop loading. The preview proxy also compressed the world from 41,150,562 to 10,364,213 bytes. Its private configuration is outside this repository.
+- The staged viewer script matched the preview by SHA-256 (`7430301ab862100d3b7d3dbc76fbfcd88b986946f494349f5964c81845ecbbf8`). Verification used the relevant staging transforms and pinned R10 sources at `21a5d683df6851835d1ffb3f19b076997356b563`. The sparse checkout lacked the assets for a full packaged rebuild. No new physical Android performance test was run.
+
+### Local regression evidence
+
+| Check | Result |
+|---|---|
+| Voice, idle start and preview connection suites | 14 + 4 + 3 tests passed. Seat labels, camera, engine switch and readback checks passed. |
+| [Full seat fixture](../tests/verify_full_seat.py) | R10 and MuJoCo applied a held command with 18 fields. Takeback cancelled the queued command before another physics step. Stale and fresh attempts after revocation returned 409. |
+| Manual propulsion and lifecycle | Cold start and both Road-to-VTOL orders passed. Eight starts including six retries produced 100 applied rows at 1×. |
+| [Scene loader](../tests/test_scene_loader.cjs) | 15 cases passed with `node tests/test_scene_loader.cjs`. In a delayed loopback test the previous loader timed out at 8.052 s and the new loader finished at 9.603 s. |
+
+The results below are the earlier checkpoint and its original test plan.
+
 ## Phantom A10-D · 19 December 2026
 
 Mobile code [876a95d](https://github.com/SDarkVader/VTX-Meridian-Mobile/commit/876a95d5a7e7e361021c6e51de430017d5c514e7) was tested against stock R10 `21a5d683df6851835d1ffb3f19b076997356b563`. The documentation update adds the [two viewport captures](../README.md#mobile-build-verified-offline--19-december-2026). Azure and physical Android acceptance of this build are pending.

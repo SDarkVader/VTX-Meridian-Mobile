@@ -12,6 +12,15 @@ from pocket_fleet_candidate import assert_inert_boot
 from verify_azure_idle_start import check, verify_view
 
 class AzureIdleStart(unittest.TestCase):
+    def test_both_preview_services_are_limited_to_one_hour(self):
+        launch = (Path(__file__).resolve().parents[1] / 'scripts' / 'start-azure-idle-preview.sh').read_text()
+        for unit in ('solver', 'web'):
+            lines = [line for line in launch.splitlines()
+                     if line.startswith('systemd-run ') and f'--unit="${unit}"' in line]
+            self.assertEqual(len(lines), 1, unit)
+            self.assertEqual([arg for arg in lines[0].split() if arg.startswith('RuntimeMaxSec=')],
+                             ['RuntimeMaxSec=3600'], unit)
+
     def test_launcher_has_no_automatic_mutation_path(self):
         launch = (Path(__file__).resolve().parents[1] / 'scripts' / 'start-azure-idle-preview.sh').read_text()
         for forbidden in ('/api/mission', '/api/action', '/api/operator', 'start_configuration', 'engines_running', 'pilot/handover'):

@@ -17,6 +17,19 @@ targets, waypoints, configuration, script text, or world data are supported.
 R10's ECU interprets the accepted setpoint; this layer never drives
 actuators directly or changes the stability mode.
 
+<a id="flight-host"></a>
+
+## Optional full flight host · 20 December 2026
+
+The default voice host keeps the four-axis contract above. An operator can opt into a separate trusted flight host on the protected Azure preview. The launcher accepts `VTX_FLIGHT_HOST_SHA256`, the lowercase SHA-256 digest of the complete flight Authorization value including its bearer prefix. Supply it through the protected host environment. Keep the bearer outside the repository, browser and model input. This mode requires an exact HTTPS origin and a credential distinct from the owner, ordinary voice host, parked host and read-only reader. It disables the ordinary and parked host routes while enabled.
+
+1. The owner selects **Share instruments**. A read grant lasts up to 90 s. A successful host read at `/api/voice-seat/instruments` makes the link current for 15 s on that run, authority epoch and clock. Only the owner can select **Give AI control**. If the simulation was paused, it stays paused until the operator resumes.
+2. Under `/api/voice-seat`, use `/turn` for one seat-bound ticket and `/execute` for one nonempty change to R10 `COMMAND_FIELDS` or `airbrake`. R10 validates types and limits. Tickets last at most 12 s. The full host can request configuration and stability mode changes. Omitted fields may stay active.
+3. Execution returns the sequence and scheduled simulation time. POST the same ticket to `/receipt` for the latest submitted sequence while the seat is usable. An accepted command alone cannot confirm attitude, actuator travel or continued operator contact.
+4. **Take back control** returns to Manual, pauses, revokes the seat and cancels pending work. Reconnect does not authorise replay. Check the held controls before resuming.
+
+See the [offline full-seat fixture](../tests/verify_full_seat.py) and [live handover observations](training/003-phantom-vtol-recovery.md). The host instructions below describe the default profile unless specified.
+
 ## Start a separate test session
 
 In an already staged, disposable Meridian checkout, copy the updated
