@@ -20,6 +20,13 @@ try{
   const cockpit=join(candidate,'phantom-controls.js');
   const controls=await readFile(cockpit,'utf8');
   const anchors=[
+    ['    disengage,', `    disengage,
+    acceptPocketManualRun(runId){
+      if(!pocket||!runId||lastView?.run_id!==runId||!cockpitAvailable())return false;
+      engage();
+      if(el.dataset.pocketAdvanced!=='true')el.querySelector('#ph-take').textContent='More manual controls';
+      return true;
+    },`],
     ["  const optimisticFields=new Set();","  const optimisticFields=new Set();\n  const pocketRangeDrags=new Map(),pocketRangeReceipts=new Map();\n  if(pocket){\n    const release=event=>pocketRangeDrags.delete(event.pointerId);\n    window.addEventListener('pointerup',release,true);\n    window.addEventListener('pointercancel',release,true);\n    window.addEventListener('blur',()=>pocketRangeDrags.clear());\n  }\n  function holdPocketRangeReadback(input,v,now=performance.now()){\n    if(!pocket)return false;\n    if([...pocketRangeDrags.values()].includes(input))return true;\n    const field=input.dataset.liveField,receipt=pocketRangeReceipts.get(field);\n    if(!receipt)return false;\n    const sample=v.observation?.t_s;\n    if(receipt.run!==v.run_id||now>=receipt.until||(Number.isFinite(sample)&&sample>=receipt.applyAt)){pocketRangeReceipts.delete(field);return false;}\n    return true;\n  }"],
     ["if(pocket)setAdvanced(false);engaged=false;","if(pocket){setAdvanced(false);pocketRangeDrags.clear();pocketRangeReceipts.clear();}engaged=false;"],
     ["        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});","        input.addEventListener('pointerdown',event=>pocketRangeDrags.set(event.pointerId,input));\n        input.addEventListener('lostpointercapture',event=>pocketRangeDrags.delete(event.pointerId));\n        input.addEventListener('input',()=>pocketSnapNeutral(input),{capture:true});"],
@@ -74,6 +81,17 @@ try{
   smoothed=replaceOnce(smoothed,
     '${Math.round(last?.observation?.rotor_rpm?.[0]||0)} RPM',
     '${pocketRpm(last?.observation,exactPhantom)}');
+  smoothed=replaceOnce(smoothed,'let dirty=false,manualBeat=0,manualOwned=false,manualRunId=null;',
+    'let dirty=false,manualBeat=0,manualOwned=false,manualRunId=null,pocketManualStart=null;');
+  smoothed=replaceOnce(smoothed," manualRunId=r.run_id;manualOwned=$('pilot').value==='manual';",
+    " pocketManualStart=request.authority==='manual'&&phantom?r.run_id:null;\n manualRunId=r.run_id;manualOwned=$('pilot').value==='manual';");
+  smoothed=replaceOnce(smoothed,'phantomPanel.show(true);phantomPanel.update(v);',
+    `phantomPanel.show(true);phantomPanel.update(v);
+  if(pocketManualStart&&v.run_id===pocketManualStart){
+   const requestedRun=pocketManualStart;
+   pocketManualStart=null;
+   phantomPanel.acceptPocketManualRun(requestedRun);
+  }`);
   smoothed=replaceOnce(smoothed,physical,` const exteriorOffset=pocketExteriorOffset({
    mode:cameraMode,model,raw:truth,exactPhantom:exactPhantom&&!rideEnabled&&!boatViewId,
    live:last?.active&&!last?.paused&&!replayFrames,sampleAgeMs:now-latestTruthReceivedMs,
