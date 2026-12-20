@@ -85,6 +85,8 @@ try{
     'let dirty=false,manualBeat=0,manualOwned=false,manualRunId=null,pocketManualStart=null;');
   smoothed=replaceOnce(smoothed," manualRunId=r.run_id;manualOwned=$('pilot').value==='manual';",
     " pocketManualStart=request.authority==='manual'&&phantom?r.run_id:null;\n manualRunId=r.run_id;manualOwned=$('pilot').value==='manual';");
+  smoothed=replaceOnce(smoothed," manualRunId=r.run_id;manualOwned=authority==='manual';if(manualOwned)manualChannel.postMessage('takeover');",
+    " pocketManualStart=authority==='manual'?r.run_id:null;\n manualRunId=r.run_id;manualOwned=authority==='manual';if(manualOwned)manualChannel.postMessage('takeover');");
   smoothed=replaceOnce(smoothed,'phantomPanel.show(true);phantomPanel.update(v);',
     `phantomPanel.show(true);phantomPanel.update(v);
   if(pocketManualStart&&v.run_id===pocketManualStart){
