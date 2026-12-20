@@ -2,6 +2,10 @@
 
 This page records what was measured and what still needs a check. The front page stays focused on the project.
 
+## Cockpit follow-up · 20 December 2026
+
+[R02 cockpit camera and layout](PHANTOM-COCKPIT-R02.md) addresses the first two findings below. The previous report describes R01. The next check is on-device response and visibility. Snap to centre, pairing and power behaviour are unchanged.
+
 <a id="flight-review"></a>
 
 ## Phantom A10-D · 20 December 2026

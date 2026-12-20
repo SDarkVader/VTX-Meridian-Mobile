@@ -6,9 +6,13 @@ Pick a vehicle and fly it from the cockpit or chase camera. The browser draws Me
 
 [VTX Flight Sim · native Windows](https://github.com/SDarkVader/-vtx-flight-sim) · [Live piloting](#live-piloting) · [Fleet comparisons](#mobile-and-windows-side-by-side) · [Engineering references](#engineering-references)
 
+## Phantom A10-D · Mobile cockpit R02
+
+Cabin motion now follows the same measured samples as chase view. In a 450 × 846 browser test the clear forward view grew from 243 to 470 pixels. Landscape moves the controls to the right. [Camera comparison, trade-offs and phone checks](docs/PHANTOM-COCKPIT-R02.md)
+
 ## Phantom A10-D · Flight review · 20 December 2026
 
-**The second flight landed on all four feet at 0.228 m/s down.** The pilot recovered from a left turn, held a hover and stepped down from 56 m. A subsequent horizontal departure and Steve’s independent Manual takeoff confirmed both control paths. Cockpit stutter, limited forward view and reconnect delays remain open.
+**The second flight landed on all four feet at 0.228 m/s down.** The pilot recovered from a left turn, held a hover and stepped down from 56 m. A subsequent horizontal departure and Steve’s independent Manual takeoff confirmed both control paths. The flight exposed cockpit stutter, limited forward view and reconnect delays.
 
 [Entry 003 · recovery and landing](docs/training/003-phantom-vtol-recovery.md) · [Flight media](docs/media/2026-12-20/) · [Known issues and checks](docs/RUN-NOTES-AND-TESTS.md#flight-review)
 

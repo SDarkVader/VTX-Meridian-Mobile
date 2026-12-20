@@ -16,7 +16,7 @@ try{
   const page=join(candidate,'index.html');
   const html=await readFile(page,'utf8');
   if(html.split('</head>').length!==2)throw Error('Expected one pinned head tag');
-  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-exterior-pose.mjs','pocket-rpm.mjs'])
+  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-exterior-pose.mjs','pocket-rpm.mjs','pocket-cockpit-pose.mjs','pocket-flight-layout.css'])
     await cp(join(here,'../voice-ui',path),join(candidate,path),{force:false,errorOnExist:true});
   const cockpit=join(candidate,'phantom-controls.js');
   const controls=await readFile(cockpit,'utf8');
@@ -102,22 +102,33 @@ try{
     ` const retryVariant=last?.end_summary?.position?.variant??last?.end_summary?.mission?.airframe_variant??
     (last?.end_summary?.run_id===last?.run_id?last?.observation?.configuration?.airframe_variant:undefined);
  const r=await api('/api/retry',{expected_previous_run_id:last?.end_summary?.run_id,authority,time_scale:authority==='colin'?.02:String(retryVariant??'').startsWith('phantom')?1:.1,`);
-  smoothed=replaceOnce(smoothed,physical,` const exteriorOffset=pocketExteriorOffset({
+  smoothed=replaceOnce(smoothed,'const poseInterpolator=createPoseInterpolator();',
+    'const poseInterpolator=createPoseInterpolator();\nconst cockpitPose=createPocketCockpit(THREE);');
+  smoothed=replaceOnce(smoothed,'const snapPose = !last?.active',
+    "const snapPose = (cameraMode==='cockpit'&&v.rendering_truth?.phantom&&performance.now()-latestTruthReceivedMs>650) || !last?.active");
+  smoothed=replaceOnce(smoothed,physical,` const viewSample={
    mode:cameraMode,model,raw:truth,exactPhantom:exactPhantom&&!rideEnabled&&!boatViewId,
    live:last?.active&&!last?.paused&&!replayFrames,sampleAgeMs:now-latestTruthReceivedMs,
    present:()=>poseInterpolator.present(now)
- });
+ };
+ const exteriorOffset=pocketExteriorOffset(viewSample);
+ const shownCabin=cockpitPose.sample(viewSample);
 `+physical);
+  smoothed=replaceOnce(smoothed,'const cabin=truth.body_poses.cabin,[qw,qx,qy,qz]=cabin.quaternion_wxyz;',
+    'const cabin=shownCabin??truth.body_poses.cabin,[qw,qx,qy,qz]=cabin.quaternion_wxyz;');
   smoothed=replaceOnce(smoothed,chase,`  if(cameraMode==='chase'){
    const aim=pos.clone();
    if(exteriorOffset&&physicalTarget){aim.x+=exteriorOffset[0];aim.y+=exteriorOffset[1];aim.z+=exteriorOffset[2];}
    camera.position.add(aim.clone().sub(orbit.target));orbit.target.copy(aim);
    camera.up.set(0,0,1);orbit.update();
   }`);
-  smoothed=replaceOnce(smoothed,gpu,`  withPocketExteriorOffset(model,exteriorOffset,()=>{if(post)post.render();else renderer.render(scene,camera);});
+  smoothed=replaceOnce(smoothed,gpu,`  const drawFlightView=()=>{if(post)post.render();else renderer.render(scene,camera);};
+  if(shownCabin)cockpitPose.draw(model,shownCabin,drawFlightView);
+  else withPocketExteriorOffset(model,exteriorOffset,drawFlightView);
   globalThis.vtxPocketTiming?.frame(now);`);
-  await writeFile(app,"import {pocketRpm} from '/pocket-rpm.mjs';\nimport {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {pocketExteriorOffset,withPocketExteriorOffset} from '/pocket-exterior-pose.mjs';\n"+smoothed);
-  await writeFile(page,html.replace('</head>','<link rel="stylesheet" href="/pocket-voice-seat.css"><script type="module" src="/pocket-voice-seat.mjs"></script></head>'));
+  await writeFile(app,"import {createPocketCockpit} from '/pocket-cockpit-pose.mjs';\nimport {pocketRpm} from '/pocket-rpm.mjs';\nimport {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {pocketExteriorOffset,withPocketExteriorOffset} from '/pocket-exterior-pose.mjs';\n"+smoothed);
+  const mobilePage=replaceOnce(html,'/app.js?v=20261129-checkpoint-recovery','/app.js?v=20261220-cockpit-r02');
+  await writeFile(page,mobilePage.replace('</head>','<link rel="stylesheet" href="/pocket-voice-seat.css"><link rel="stylesheet" href="/pocket-flight-layout.css"><script type="module" src="/pocket-voice-seat.mjs"></script></head>'));
   await rename(candidate,output);
 }finally{
   await rm(temp,{recursive:true,force:true});
