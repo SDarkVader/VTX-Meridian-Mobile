@@ -1,10 +1,11 @@
 const prefix='/api/voice-seat/';
-let status, busy=false, enabled=false, lastError='', refreshId=0;
+const statusDeadlineMs=3000;
+let status, busy=false, enabled=false, lastError='', refreshId=0, appliedRefreshId=0;
 let button, feedback;
 const head=new URL(location.href);
 const canRun=head.protocol==='https:'&&document.body.classList.contains('vtx-pocket');
-const send=async(path,body={})=>{
-  const result=await fetch(prefix+path,{method:'POST',credentials:'same-origin',cache:'no-store',
+const send=async(path,body={},signal)=>{
+  const result=await fetch(prefix+path,{method:'POST',credentials:'same-origin',cache:'no-store',signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!result.ok)throw Error('Voice seat request refused');
   return result.json();
@@ -61,20 +62,28 @@ function mount(){
 }
 async function refresh(){
   const id=++refreshId;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),statusDeadlineMs);
   try{
-    const next=await send('ui-status');
-    if(id!==refreshId)return;
+    const next=await send('ui-status',{},controller.signal);
+    // A reply can be useful while a newer request is still in flight.
+    if(id<=appliedRefreshId)return;
+    appliedRefreshId=id;
     if(status?.run_id!==next.run_id||lastError==='AI seat unavailable')lastError='';
     status=next;
     enabled=true;
   }catch{
-    if(id!==refreshId||!enabled)return;
+    if(id<=appliedRefreshId)return;
+    appliedRefreshId=id;
+    if(!enabled)return;
     status=null;lastError='AI seat unavailable';
+  }finally{
+    clearTimeout(timeout);
   }
   mount();
 }
 async function act(path,payload){
-  ++refreshId;
+  appliedRefreshId=++refreshId;
   busy=true;lastError='';mount();
   try{await send(path,payload);}catch{lastError='AI seat request refused';}
   finally{await refresh();busy=false;mount();}
