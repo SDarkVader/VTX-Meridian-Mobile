@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 globalThis.location={href:'http://127.0.0.1/'};
-const {seatUi,placeEngineSlot}=await import('../voice-ui/pocket-voice-seat.mjs');
+const {seatUi,seatPayload,placeEngineSlot}=await import('../voice-ui/pocket-voice-seat.mjs');
 assert.ok(seatUi({active:false}).hidden);
 assert.equal(seatUi({active:true,authority:'manual'}).path,'observe-grant');
 assert.equal(seatUi({active:true,authority:'manual',reading:true,linked:false}).label,'Waiting for AI');
@@ -11,6 +11,13 @@ assert.deepEqual(seatUi({active:true,authority:'manual',reading:false,linked:fal
 assert.deepEqual(seatUi({active:true,authority:'manual',linked:true}),{label:'Give AI control',path:'toggle',authority:'colin',disabled:false});
 assert.deepEqual(seatUi({active:true,authority:'colin',ai_armed:true,linked:false}),{label:'Take back control',path:'toggle',authority:'manual',disabled:false});
 assert.ok(seatUi({active:true,authority:'colin',ai_armed:false}).disabled);
+const next={active:true,authority:'manual',run_id:'second',epoch:2,clock_epoch:0};
+assert.deepEqual(seatPayload(seatUi(next),next),{run_id:'second',epoch:2,clock_epoch:0});
+assert.deepEqual(seatPayload(seatUi({...next,linked:true}),next),{run_id:'second',epoch:2,authority:'colin'});
+assert.deepEqual(seatUi({...next,reading:true,can_reshare:true,instrument_delivered:true}),
+  {label:'Share again',path:'observe-grant',disabled:false});
+assert.equal(seatUi({...next,reading:true,linked:true,can_reshare:true}).label,'Give AI control');
+assert.equal(seatUi({...next,authority:'colin',ai_armed:true,can_reshare:true}).label,'Take back control');
 console.log('PASS: seat control labels follow server state; takeback works without the voice link');
 
 const existing=Array.from({length:7},(_,id)=>({id}));
