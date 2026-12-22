@@ -2,7 +2,10 @@ name: Meridian voice boundary CI
 
 on:
   push:
-    branches: [fix/azure-voice-seat-and-chase-camera, fix/mobile-manual-regressions]
+    branches:
+      - fix/azure-voice-seat-and-chase-camera
+      - fix/mobile-manual-regressions
+      - codex/meridian-connection-readiness
     paths:
       - '.github/workflows/meridian-voice-ci.yml'
       - 'runtime/**'
