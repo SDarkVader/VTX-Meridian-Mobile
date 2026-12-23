@@ -1,14 +1,20 @@
 const prefix='/api/voice-seat/';
-const statusDeadlineMs=3000;
+const requestDeadlineMs=3000;
 let status, busy=false, enabled=false, lastError='', refreshId=0, appliedRefreshId=0;
 let button, feedback;
 const head=new URL(location.href);
 const canRun=head.protocol==='https:'&&document.body.classList.contains('vtx-pocket');
-const send=async(path,body={},signal)=>{
-  const result=await fetch(prefix+path,{method:'POST',credentials:'same-origin',cache:'no-store',signal,
-    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!result.ok)throw Error('Voice seat request refused');
-  return result.json();
+const send=async(path,body={})=>{
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),requestDeadlineMs);
+  try{
+    const result=await fetch(prefix+path,{method:'POST',credentials:'same-origin',cache:'no-store',
+      signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!result.ok)throw Error('Voice seat request refused');
+    return await result.json();
+  }finally{
+    clearTimeout(timeout);
+  }
 };
 export function seatUi(s){
   if(!s?.active)return {hidden:true};
@@ -62,10 +68,8 @@ function mount(){
 }
 async function refresh(){
   const id=++refreshId;
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),statusDeadlineMs);
   try{
-    const next=await send('ui-status',{},controller.signal);
+    const next=await send('ui-status');
     // A reply can be useful while a newer request is still in flight.
     if(id<=appliedRefreshId)return;
     appliedRefreshId=id;
@@ -77,16 +81,25 @@ async function refresh(){
     appliedRefreshId=id;
     if(!enabled)return;
     status=null;lastError='AI seat unavailable';
-  }finally{
-    clearTimeout(timeout);
   }
   mount();
 }
 async function act(path,payload){
   appliedRefreshId=++refreshId;
   busy=true;lastError='';mount();
-  try{await send(path,payload);}catch{lastError='AI seat request refused';}
-  finally{await refresh();busy=false;mount();}
+  try{
+    const reply=await send(path,payload);
+    if(path==='toggle')status=reply;
+    else await refresh();
+  }catch(error){
+    lastError=error?.name==='AbortError'?'Seat action timed out':'AI seat request refused';
+    mount();
+    // The server may have applied the request even if the browser saw no reply.
+    await refresh();
+  }finally{
+    busy=false;
+    mount();
+  }
 }
 if(canRun){
   await refresh();

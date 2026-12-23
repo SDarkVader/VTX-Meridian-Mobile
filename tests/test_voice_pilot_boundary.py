@@ -279,6 +279,44 @@ class Wire(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.post("observe-grant", stale, OWNER)).status_code, 409)
         self.assertFalse((await ui())["reading"])
 
+    async def test_pending_transition_suspends_grant_without_clearing_it(self):
+        self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 200)
+        self.assertEqual((await self.post("instruments", {})).status_code, 200)
+        grant = self.boundary.read_grant
+        read = self.boundary.last_read
+        self.backend.live["pending"] = "fixture-transition"
+
+        status = (await self.post("ui-status", {}, OWNER)).json()
+        self.assertFalse(status["reading"] or status["linked"] or status["can_reshare"])
+        self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 409)
+        self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        offer = dict(run_id="private-run", epoch=1, authority="colin")
+        self.assertEqual((await self.post("toggle", offer, OWNER)).status_code, 409)
+        self.assertIs(self.boundary.read_grant, grant)
+        self.assertIs(self.boundary.last_read, read)
+
+        self.backend.live["pending"] = None
+        self.assertTrue((await self.post("ui-status", {}, OWNER)).json()["linked"])
+        self.assertTrue((await self.post("toggle", offer, OWNER)).json()["ai_armed"])
+
+    async def test_pending_transition_cannot_extend_grant_or_link(self):
+        self.assertEqual((await self.post("observe-grant", {}, OWNER)).status_code, 200)
+        self.assertEqual((await self.post("instruments", {})).status_code, 200)
+        self.backend.live["pending"] = "fixture-transition"
+        self.now += 15
+        self.assertFalse((await self.post("ui-status", {}, OWNER)).json()["linked"])
+        self.backend.live["pending"] = None
+        status = (await self.post("ui-status", {}, OWNER)).json()
+        self.assertTrue(status["reading"] and status["can_reshare"])
+        self.assertFalse(status["linked"])
+
+        self.backend.live["pending"] = "fixture-transition"
+        self.now += 75
+        self.assertFalse((await self.post("ui-status", {}, OWNER)).json()["reading"])
+        self.backend.live["pending"] = None
+        self.assertEqual((await self.post("instruments", {})).status_code, 409)
+        self.assertIsNone(self.boundary.read_grant)
+
     async def test_run_changes_while_host_reads_cannot_link_next_flight(self):
         await self.post("observe-grant", {}, OWNER)
         observe = self.backend.observe

@@ -182,37 +182,40 @@ class VoiceBoundary:
         self.usable(turn)
         return turn
 
-    def observation_binding(self, state=None):
-        if state is None:
-            state = self.backend.state()
+    def manual_binding(self, state):
         if not (state["active"] is True and state["phantom"] is True and
-                state["authority"] == "manual" and state["owner"] is None and state["pending"] is None):
+                state["authority"] == "manual" and state["owner"] is None):
             raise Refused()
         return (state["run_id"], state["epoch"], state["clock_epoch"])
 
+    def observation_binding(self):
+        state = self.backend.state()
+        if state["pending"] is not None:
+            raise Refused()
+        return self.manual_binding(state)
+
     def current_grant(self, state):
-        # Use one flight snapshot for both the owner display and reader admission.
+        # Pending work blocks reads and handover while the Manual binding is unchanged.
         grant = self.read_grant
         if grant is None:
             return None
         try:
-            if self.clock() < grant[1] and self.observation_binding(state) == grant[0]:
-                return grant
+            if self.clock() < grant[1] and self.manual_binding(state) == grant[0]:
+                return grant if state["pending"] is None else None
         except Refused:
             pass
         self.read_grant = self.last_read = None
         return None
 
-    def linked(self, state):
-        grant = self.current_grant(state)
+    def linked(self, grant):
         return bool(grant and self.last_read and self.last_read[:3] == grant[0] and
                     self.clock() - self.last_read[3] < LINK_TTL)
 
     def ui_status(self):
         valid, seat, _, state = self.bound()
         active = state["active"] is True and state["phantom"] is True
-        linked = self.linked(state)
-        grant = self.read_grant
+        grant = self.current_grant(state)
+        linked = self.linked(grant)
         return {"active": active, "authority": state["authority"], "paused": state["paused"],
                 "run_id": state["run_id"], "epoch": state["epoch"], "clock_epoch": state["clock_epoch"],
                 "linked": linked, "reading": grant is not None,
@@ -232,7 +235,7 @@ class VoiceBoundary:
             await self.backend.manual(run)
             return self.ui_status()
         if not (body["authority"] == "colin" and state["authority"] == "manual" and
-                owner is None and state["pending"] is None and self.linked(state)):
+                owner is None and state["pending"] is None and self.linked(self.current_grant(state))):
             raise Refused()
         was_paused = state["paused"]
         self.turn = self.read_grant = self.last_read = self.seat = None
