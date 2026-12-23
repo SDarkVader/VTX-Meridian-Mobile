@@ -17,6 +17,7 @@ async function browser(t, initial) {
   let button;
   let feedback;
   let poll;
+  let pollPeriod;
   let started;
   const firstRequest = new Promise(resolve => { started = resolve; });
   const row = {
@@ -50,6 +51,7 @@ async function browser(t, initial) {
     location: {href: 'https://fixture.invalid/'},
     setInterval(callback, ms) {
       assert.equal(ms, 1200);
+      pollPeriod = ms;
       poll = callback;
     },
     setTimeout(callback, ms) {
@@ -97,6 +99,7 @@ async function browser(t, initial) {
     document,
     get button() { return button; },
     get feedback() { return feedback; },
+    pollPeriod,
     poll: () => poll(),
     click: (isTrusted = true) => click({isTrusted}),
     expire() {
@@ -230,4 +233,38 @@ test('refused owner action refreshes status and preserves the server binding', a
   assert.equal(ui.button.textContent, 'Share instruments');
   assert.equal(ui.button.disabled, false);
   assert.equal(ui.requests.filter(request => request.path === 'toggle').length, 1);
+});
+
+test('measure foreground owner readiness across the full polling interval', async t => {
+  const ui = await browser(t, {...manual, reading: true});
+  const period = ui.pollPeriod;
+  const reports = [];
+  for (const responseMs of [0, 40, 120]) {
+    const phaseWaitMs = [];
+    const readToPaintMs = [];
+    for (let phase = 5; phase < period; phase += 10) {
+      // The mocked server snapshots when the poll is sent. The voice host read
+      // becomes ready between this poll and the next; each reply has fixed delay.
+      for (const sentAt of [0, period]) {
+        const linked = sentAt >= phase;
+        ui.poll();
+        ui.respond({...manual, reading: true, linked});
+        await flush();
+        assert.equal(ui.button.textContent, linked ? 'Give AI control' : 'Waiting for AI');
+        if (linked) {
+          phaseWaitMs.push(sentAt - phase);
+          readToPaintMs.push(sentAt + responseMs - phase);
+        }
+      }
+    }
+    const sorted = readToPaintMs.toSorted((a, b) => a - b);
+    const mid = sorted.length / 2;
+    reports.push({response_ms: responseMs, samples: sorted.length,
+                  median_ms: (sorted[mid - 1] + sorted[mid]) / 2,
+                  p95_ms: sorted[Math.ceil(.95 * sorted.length) - 1],
+                  max_ms: sorted.at(-1), phase_wait_ms: phaseWaitMs,
+                  read_to_paint_ms: readToPaintMs});
+  }
+  assert.equal(ui.deadlines, 0);
+  t.diagnostic('OwnerPollTiming ' + JSON.stringify({interval_ms: period, reports}));
 });
