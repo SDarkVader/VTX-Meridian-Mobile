@@ -12,12 +12,11 @@ async function browser(t, initial) {
   const requests = [];
   const pending = [];
   const timers = new Map();
+  const intervals = new Map();
   let timerId = 0;
   let click;
   let button;
   let feedback;
-  let poll;
-  let pollPeriod;
   let started;
   const firstRequest = new Promise(resolve => { started = resolve; });
   const row = {
@@ -50,10 +49,11 @@ async function browser(t, initial) {
     document,
     location: {href: 'https://fixture.invalid/'},
     setInterval(callback, ms) {
-      assert.equal(ms, 1200);
-      pollPeriod = ms;
-      poll = callback;
+      const id = ++timerId;
+      intervals.set(id, {callback, ms});
+      return id;
     },
+    clearInterval(id) { intervals.delete(id); },
     setTimeout(callback, ms) {
       const id = ++timerId;
       timers.set(id, {callback, ms});
@@ -93,14 +93,19 @@ async function browser(t, initial) {
   respond(initial);
   await loading;
 
+  function activeInterval() {
+    assert.equal(intervals.size, 1, 'Expected one active poll interval');
+    return intervals.values().next().value;
+  }
+
   return {
     requests,
     respond,
     document,
     get button() { return button; },
     get feedback() { return feedback; },
-    pollPeriod,
-    poll: () => poll(),
+    get pollPeriod() { return activeInterval().ms; },
+    poll: () => { void activeInterval().callback(); },
     click: (isTrusted = true) => click({isTrusted}),
     expire() {
       assert.equal(timers.size, 1, 'Expected one request deadline');
@@ -116,6 +121,7 @@ async function browser(t, initial) {
 test('first failed status recovers on the next visible poll', async t => {
   const ui = await browser(t, null);
   assert.equal(ui.button, undefined);
+  assert.equal(ui.pollPeriod, 1200);
   ui.document.hidden = true;
   ui.poll();
   assert.equal(ui.pending, 0);
@@ -126,20 +132,29 @@ test('first failed status recovers on the next visible poll', async t => {
   assert.equal(ui.button.textContent, 'Share instruments');
 });
 
-test('status can advance during overlap and ignores obsolete completions', async t => {
+test('waiting polls skip overlap and recover after the request deadline', async t => {
   const ui = await browser(t, waiting);
+  assert.equal(ui.pollPeriod, 250);
+  ui.document.hidden = true;
   ui.poll();
+  assert.equal(ui.pending, 0);
+  ui.document.hidden = false;
+  ui.poll();
+  ui.poll();
+  assert.equal(ui.pending, 1);
+  ui.expire();
+  await flush();
+  assert.equal(ui.button.hidden, true);
+  assert.equal(ui.pollPeriod, 1200);
+  ui.poll();
+  ui.respond(waiting);
+  await flush();
+  assert.equal(ui.pollPeriod, 250);
   ui.poll();
   ui.respond(manual);
   await flush();
   assert.equal(ui.button.textContent, 'Share instruments');
-  ui.poll();
-  ui.respond(armed, 1);
-  await flush();
-  assert.equal(ui.button.textContent, 'Take back control');
-  ui.respond(waiting);
-  await flush();
-  assert.equal(ui.button.textContent, 'Take back control');
+  assert.equal(ui.pollPeriod, 1200);
   assert.equal(ui.deadlines, 0);
 });
 
@@ -185,6 +200,7 @@ test('sharing instruments still waits for authoritative owner status', async t =
   await sharing;
   assert.equal(ui.button.textContent, 'Waiting for AI');
   assert.equal(ui.button.disabled, true);
+  assert.equal(ui.pollPeriod, 250);
   assert.equal(ui.deadlines, 0);
 });
 
@@ -238,6 +254,7 @@ test('refused owner action refreshes status and preserves the server binding', a
 test('measure foreground owner readiness across the full polling interval', async t => {
   const ui = await browser(t, {...manual, reading: true});
   const period = ui.pollPeriod;
+  assert.equal(period, 250);
   const reports = [];
   for (const responseMs of [0, 40, 120]) {
     const phaseWaitMs = [];
@@ -251,6 +268,7 @@ test('measure foreground owner readiness across the full polling interval', asyn
         ui.respond({...manual, reading: true, linked});
         await flush();
         assert.equal(ui.button.textContent, linked ? 'Give AI control' : 'Waiting for AI');
+        assert.equal(ui.pollPeriod, linked ? 1200 : period);
         if (linked) {
           phaseWaitMs.push(sentAt - phase);
           readToPaintMs.push(sentAt + responseMs - phase);
@@ -258,9 +276,9 @@ test('measure foreground owner readiness across the full polling interval', asyn
       }
     }
     const sorted = readToPaintMs.toSorted((a, b) => a - b);
-    const mid = sorted.length / 2;
+    const mid = Math.floor(sorted.length / 2);
     reports.push({response_ms: responseMs, samples: sorted.length,
-                  median_ms: (sorted[mid - 1] + sorted[mid]) / 2,
+                  median_ms: sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2,
                   p95_ms: sorted[Math.ceil(.95 * sorted.length) - 1],
                   max_ms: sorted.at(-1), phase_wait_ms: phaseWaitMs,
                   read_to_paint_ms: readToPaintMs});

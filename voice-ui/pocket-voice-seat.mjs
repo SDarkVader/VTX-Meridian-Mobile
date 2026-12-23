@@ -1,6 +1,9 @@
 const prefix='/api/voice-seat/';
 const requestDeadlineMs=3000;
+const idlePollMs=1200;
+const waitingPollMs=250;
 let status, busy=false, enabled=false, lastError='', refreshId=0, appliedRefreshId=0;
+let pollTimer, pollPeriod, polling=false;
 let button, feedback;
 const head=new URL(location.href);
 const canRun=head.protocol==='https:'&&document.body.classList.contains('vtx-pocket');
@@ -24,7 +27,7 @@ export function seatUi(s){
   if(s.can_reshare)return {label:'Share again',path:'observe-grant',disabled:false};
   if(s.instrument_delivered)return {label:'Instruments shared',disabled:true};
   return s.reading
-    ?{label:'Waiting for AI',disabled:true}
+    ?{label:'Waiting for AI',disabled:true,pollMs:waitingPollMs}
     :{label:'Share instruments',path:'observe-grant',disabled:false};
 }
 export function seatPayload(view,s){
@@ -66,6 +69,18 @@ function mount(){
   feedback.textContent=lastError;
   feedback.hidden=!lastError;
 }
+function syncStatusPoll(){
+  const period=seatUi(status).pollMs??idlePollMs;
+  if(period===pollPeriod)return;
+  clearInterval(pollTimer);
+  pollPeriod=period;
+  pollTimer=setInterval(async()=>{
+    if(busy||polling||document.hidden)return;
+    polling=true;
+    try{await refresh();}
+    finally{polling=false;}
+  },period);
+}
 async function refresh(){
   const id=++refreshId;
   try{
@@ -83,6 +98,7 @@ async function refresh(){
     status=null;lastError='AI seat unavailable';
   }
   mount();
+  syncStatusPoll();
 }
 async function act(path,payload){
   appliedRefreshId=++refreshId;
@@ -99,10 +115,11 @@ async function act(path,payload){
   }finally{
     busy=false;
     mount();
+    syncStatusPoll();
   }
 }
 if(canRun){
   await refresh();
   document.addEventListener('vtx-aircraft-state',mount);
-  setInterval(()=>{if(!busy&&!document.hidden)void refresh();},1200);
+  syncStatusPoll();
 }
