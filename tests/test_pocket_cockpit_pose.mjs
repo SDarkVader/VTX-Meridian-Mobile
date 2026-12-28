@@ -8,12 +8,13 @@ const load=(name)=>import(pathToFileURL(join(base,name)));
 const THREE=await load('vendor/three.module.js');
 const {createPoseInterpolator}=await load('vtx-env/pose-interpolation.js');
 const {createPocketCockpit}=await load('pocket-cockpit-pose.mjs');
-const {pocketExteriorOffset}=await load('pocket-exterior-pose.mjs');
+const {createPocketMotion}=await load('pocket-motion.mjs');
+const {slerp}=await load('vtx-env/pose-interpolation.js');
 const view=readFileSync(join(base,'app.js'),'utf8');
 assert.match(view,/const cabin=shownCabin\?\?truth.body_poses.cabin/);
 assert.match(view,/if\(shownCabin\)cockpitPose.draw\(model,shownCabin,drawFlightView\)/);
 assert.match(view,/const snapPose = .*latestTruthReceivedMs>650.*last.run_id !== v.run_id/);
-assert.match(readFileSync(join(base,'index.html'),'utf8'),/app.js\?v=20261220-cockpit-r02/);
+assert.match(readFileSync(join(base,'index.html'),'utf8'),/app.js\?v=20261228-motion-r03/);
 const model=new THREE.Group(), pose=createPocketCockpit(THREE);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
 const packet=(t,x,angle=0)=>{
@@ -63,9 +64,9 @@ interp.receive(jump,900);
 assert.equal(sample(jump,()=>interp.present(920)),null);
 
 // Simulate a constant-speed pass. Compare inter-frame translation and rotation
-// of the old sampled camera, new cockpit and original chase at identical times.
+// of the raw packet, staged cockpit and staged chase at identical times.
 function testCadence(interval,frames) {
-  const p=createPoseInterpolator(), views=[[],[],[]];
+  const p=createPocketMotion(slerp), views=[[],[],[]];
   let raw, received;
   const lag=[];
   for(let i=0;i<=frames;i++){
@@ -76,13 +77,13 @@ function testCadence(interval,frames) {
     }
     const present=()=>p.present(now);
     const cabin=sample(raw,present,{sampleAgeMs:now-received})??raw.body_poses.cabin;
-    const offset=pocketExteriorOffset({mode:'chase',live:true,model,raw,exactPhantom:true,sampleAgeMs:now-received,present});
+    const outside=pose.exterior({mode:'chase',live:true,model,raw,exactPhantom:true,sampleAgeMs:now-received,present});
     const x=raw.body_poses.cabin.position[0];
     const shownX=cabin.position[0];
     if(i>=frames/2){
       const expected=80*now/1000;
       lag.push((expected-shownX)/80*1000);
-      views[0].push(x);views[1].push(shownX);views[2].push(x+(offset?.[0]??0));
+      views[0].push(x);views[1].push(shownX);views[2].push(outside?.position[0]??x);
       near(views[1].at(-1),views[2].at(-1));
       const yaw=2*Math.atan2(cabin.quaternion_wxyz[3],cabin.quaternion_wxyz[0]);
       assert.ok(Math.abs(yaw-shownX/80*.12)<.00001);
@@ -114,3 +115,35 @@ for(const gap of [0,230,370,280,310,215,400,250]){
 }
 
 console.log('PASS camera alignment, reset, gaps, rotation, instrumentation isolation and cadence');
+
+// Live chase and free must share both translation and attitude. A yaw in
+// place used to return a zero translation, leaving a full packet-sized step.
+const exteriorTrack=createPocketMotion(slerp);
+const turn=packet(.3,100,Math.PI/2);
+exteriorTrack.receive(a,0);
+exteriorTrack.receive(turn,300);
+for(const mode of ['chase','free']){
+  const params={mode,model,raw:turn,exactPhantom:true,live:true,sampleAgeMs:150,
+    present:()=>exteriorTrack.present(450)};
+  const active=pose.exterior(params);
+  near(active.quaternion_wxyz[0],Math.cos(Math.PI/8));
+  const target=new THREE.Vector3(100,1,2.94);
+  pose.chaseTarget(target,[100,1,2]);
+  near(target.distanceTo(new THREE.Vector3(100+Math.SQRT1_2,Math.SQRT1_2,2.94)),0);
+  const source=new THREE.Vector3(100,1,2).applyMatrix4(originalModel.clone().invert());
+  assert.throws(()=>pose.draw(model,active,()=>{
+    const actual=model.localToWorld(source.clone());
+    near(actual.distanceTo(target.clone().sub(new THREE.Vector3(0,0,.94))),0);
+    throw Error('interrupted');
+  }),/interrupted/);
+  assert.ok(model.matrix.equals(originalModel));
+  for (const change of [{live:false},{exactPhantom:false},{sampleAgeMs:651},
+      {mode:'orbit'},{model:{visible:false}},{raw:packet(.2,100)}]) {
+    assert.equal(pose.exterior({...params,...change}),null);
+  }
+}
+assert.match(view,/freeCam.update\(exactPhantom\?frameDt:0.08\)/);
+assert.match(view,/pocketMotion.receive\(v.rendering_truth/);
+assert.match(view,/cockpitPose.draw\(model,shownExterior,drawFlightView\)/);
+assert.match(view,/renderer.setPixelRatio\(ratio\)/);
+console.log('PASS staged chase and free yaw, CG framing, guarded draw and restore');

@@ -51,6 +51,7 @@ jobs:
         run: |
           node tests/test_voice_seat_ui.mjs
           node --test tests/test_voice_seat_polling.mjs
+          node --test tests/test_pocket_motion.mjs
           node tests/test_pocket_chase_camera.mjs
           node tests/test_pocket_engine_switch.mjs
           node --check scripts/stage-azure-voice-view.mjs
