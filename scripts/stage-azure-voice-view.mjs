@@ -16,7 +16,7 @@ try{
   const page=join(candidate,'index.html');
   const html=await readFile(page,'utf8');
   if(html.split('</head>').length!==2)throw Error('Expected one pinned head tag');
-  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-motion.mjs','pocket-rpm.mjs','pocket-cockpit-pose.mjs','pocket-flight-layout.css'])
+  for(const path of ['pocket-voice-seat.css','pocket-voice-seat.mjs','pocket-chase-camera.mjs','pocket-engine-switch.mjs','pocket-motion.mjs','pocket-forest.mjs','pocket-rpm.mjs','pocket-cockpit-pose.mjs','pocket-flight-layout.css'])
     await cp(join(here,'../voice-ui',path),join(candidate,path),{force:false,errorOnExist:true});
   const cockpit=join(candidate,'phantom-controls.js');
   const controls=await readFile(cockpit,'utf8');
@@ -75,6 +75,15 @@ try{
     if (source.split(anchor).length !== 2) throw Error('Expected one pinned exterior view anchor');
     return source.replace(anchor,()=>replacement);
   }
+  // Stage only the pinned tree-layer call sites. Other structures, assets,
+  // terrain, collision geometry and airfield markings keep their R10 paths.
+  const landscape=join(candidate,'vtx-env/vaderland/landscape.js');
+  let trees=await readFile(landscape,'utf8');
+  for(const anchor of [
+    'instanced(group,new THREE.CylinderGeometry(.5,.5,1,5).rotateX(Math.PI/2),new THREE.MeshStandardMaterial(),trunks);',
+    'instanced(group,w.vaderland.neighbourhoods?coniferCrown():detailed?pineCrown():'
+  ]) trees=replaceOnce(trees,anchor,anchor.replace('instanced(group,','buildPocketForest(THREE,instanced,w,group,'));
+  await writeFile(landscape,"import {buildPocketForest} from '/pocket-forest.mjs?v=20261228';\n"+trees);
   // Reuse the opt-in local timing readout. Measure the distance from the
   // displayed pose to the latest packet, independently of network RTT.
   const pocket=join(candidate,'pocket-mobile.js');
@@ -117,6 +126,8 @@ try{
     ` const retryVariant=last?.end_summary?.position?.variant??last?.end_summary?.mission?.airframe_variant??
     (last?.end_summary?.run_id===last?.run_id?last?.observation?.configuration?.airframe_variant:undefined);
  const r=await api('/api/retry',{expected_previous_run_id:last?.end_summary?.run_id,authority,time_scale:authority==='colin'?.02:String(retryVariant??'').startsWith('phantom')?1:.1,`);
+  smoothed=replaceOnce(smoothed,'./vtx-env/vaderland/landscape.js?v=20261124-city-r6',
+    './vtx-env/vaderland/landscape.js?v=20261228-forest-r03');
   smoothed=replaceOnce(smoothed,"import '/pocket-mobile.js';","import '/pocket-mobile.js?v=20261228';");
   smoothed=replaceOnce(smoothed,'const poseInterpolator=createPoseInterpolator();',
     'const poseInterpolator=createPoseInterpolator();\nconst cockpitPose=createPocketCockpit(THREE);const pocketMotion=createPocketMotion(slerp);');
@@ -157,7 +168,7 @@ const flightResolution=createFlightResolution(quality.pixelRatio,devicePixelRati
     shownCabin||shownExterior?displayed.presentation.behindLatestMs:0,renderer.getPixelRatio());
   globalThis.vtxPocketTiming?.frame(now);`);
   await writeFile(app,"import {createPocketCockpit} from '/pocket-cockpit-pose.mjs?v=20261228';\nimport {pocketRpm} from '/pocket-rpm.mjs';\nimport {coldManualStart} from '/pocket-engine-switch.mjs';\nimport {createPocketMotion,createFlightResolution} from '/pocket-motion.mjs?v=20261228';\nimport {slerp} from '/vtx-env/pose-interpolation.js?v=2';\n"+smoothed);
-  const mobilePage=replaceOnce(html,'/app.js?v=20261129-checkpoint-recovery','/app.js?v=20261228-motion-r03');
+  const mobilePage=replaceOnce(html,'/app.js?v=20261129-checkpoint-recovery','/app.js?v=20261228-motion-r03b');
   await writeFile(page,mobilePage.replace('</head>','<link rel="stylesheet" href="/pocket-voice-seat.css"><link rel="stylesheet" href="/pocket-flight-layout.css"><script type="module" src="/pocket-voice-seat.mjs"></script></head>'));
   await rename(candidate,output);
 }finally{

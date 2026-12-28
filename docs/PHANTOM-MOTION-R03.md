@@ -33,13 +33,25 @@ At steady 300 ms delivery both versions gave 2.817 m maximum cockpit steps on th
 
 The low preset renders 0.8 pixels per CSS pixel. With the pinned Phantom model, Chromium software WebGL and a 412 × 288 CSS viewport, mean RGB error across three views fell from 10.50 to 7.52 at 1.0× against a 3× antialiased reference. The comparison measures this asset and these viewing angles only. A full CSS pixel adds about 56% more framebuffer pixels. The viewer tries it after at least 57 of 60 intervals stay within 41.7 ms. Six slow intervals in the next or a later block of 30 restore the original resolution for that continuous flight. Antialiasing and the other quality settings stay unchanged.
 
-A separate Chromium check loaded the R10 mobile world through the local simulator with a 412 × 915 viewport. Counting main-camera submissions in the Three.js render list at the default road departure produced 394 in cockpit, 283 in chase and 283 in free view after chase. This instrumented pass intercepted submissions before GPU work. Different camera directions expose different scenery. The stock Main Airport has additional visual aircraft that are absent on the mobile map. These counts are not FPS measurements.
+## Map rendering
+
+The original mobile map submitted all 12,796 conifer crowns and trunks as two map-wide batches. The mobile stage now groups each of the two layers into 2 km squares. This gives at most eight cells per axis on the 16 km survey. Three.js can reject a whole cell outside the camera frustum. Each instance retains its original transform, geometry and colour. No distance cutoff or tree removal is involved. The stock Main Airport and dynamic objects stay on their original paths.
+
+The offline browser test uses the actual R10 mobile survey, its default road departure and a 412 × 915 CSS viewport. It compares the original two batches and the 90 non-empty batches at the same camera pose and simulation time after shader warm-up. All 12,796 trees remained. The rendered PNG bytes matched in each pair.
+
+| View | Original triangles | Grouped triangles | Draw calls before and after |
+|---|---:|---:|---:|
+| Cockpit | 5,015,758 | 2,208,782 | 427 → 451 |
+| Chase | 4,652,342 | 1,975,174 | 272 → 276 |
+| Free after chase | 4,672,768 | 1,995,600 | 273 → 277 |
+
+Fewer submitted triangles require some additional draw calls. A high, wide view with most of the forest in sight will save less. The WebGL counts are specific to these views and do not establish the phone's GPU time or FPS. The separate frustum test checks 36 camera headings.
 
 Use the staged viewer with `?timing=1` for the next device comparison. Record frame p95, request p95, fresh packet p95, missed requests, scale and how far the displayed pose trails the latest sample. This last number excludes time spent getting the latest packet to the device. Compare like-for-like cockpit, chase and free views at 1×. Keep the viewer and pilot command routes distinct when recording results.
 
 ## Reproduce
 
-Stage the baseline and candidate separately using the same verified R10 public tree at 21a5d683df6851835d1ffb3f19b076997356b563. The approved manifest includes Windows line endings for some files. Retain the existing digest checks. Set PYTHONPATH to R10 src and Mobile runtime, with MuJoCo 3.17.0 installed. Set MOBILE_CHROMIUM to a Chromium executable for Playwright.
+Stage the baseline and candidate separately using the same verified R10 public tree at 21a5d683df6851835d1ffb3f19b076997356b563. The approved manifest includes Windows line endings for some files. Retain the existing digest checks. Set PYTHONPATH to R10 src, R10 native/runtime and Mobile runtime, with MuJoCo 3.17.0 installed. Set MOBILE_CHROMIUM to a Chromium executable for Playwright.
 
 ```bash
 node scripts/stage-azure-voice-view.mjs "$R10_PUBLIC" "$R03"
@@ -49,6 +61,7 @@ python tests/sample_pocket_road.py road.json
 node tests/compare_pocket_motion.mjs "$R02" "$R03" road.json
 python tests/check_pocket_render_scale.py "$R03"
 python tests/check_cockpit_layout.py "$R03"
+python tests/check_pocket_forest.py "$R03" "$R10_ROOT"
 ```
 
 The road fixture starts on the ground, engine running, brakes released and both rear boosters at full demand. Two independent runs produced byte-identical 5 ms pose extracts. The synthetic pass excludes the first second. The road comparison excludes the first 30 seconds. Hosted CI exercises the self-contained motion and resolution tests. The staged tests require the separate simulator checkout.

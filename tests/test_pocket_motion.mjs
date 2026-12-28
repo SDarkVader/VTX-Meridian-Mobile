@@ -88,3 +88,16 @@ test('render resolution needs sustained cadence and backs off without oscillatin
   assert.equal(feed('c',61,33),1);
   assert.equal(feed(null,1,33),.8);
 });
+
+import {forestPatches,buildPocketForest} from '../voice-ui/pocket-forest.mjs';
+
+test('forest partition retains every instance including repeats and negative coordinates',()=>{
+  const row=[1,2,3,4,5,6,'#ffeeff'];
+  const data=[row,[-1,1],[-2000,0],[2000,0],[1,2000],row];
+  const cells=[...forestPatches(data,2000)];
+  assert.deepEqual(cells,[[row,row],[data[1],data[2]],[data[3]],[data[4]]]);
+  const original=(...args)=>args;
+  for(const environment of ['airport','sandbox']) {
+    assert.deepEqual(buildPocketForest({},original,{environment},1,2,3,data),[1,2,3,data]);
+  }
+});

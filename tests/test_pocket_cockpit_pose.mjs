@@ -14,7 +14,7 @@ const view=readFileSync(join(base,'app.js'),'utf8');
 assert.match(view,/const cabin=shownCabin\?\?truth.body_poses.cabin/);
 assert.match(view,/if\(shownCabin\)cockpitPose.draw\(model,shownCabin,drawFlightView\)/);
 assert.match(view,/const snapPose = .*latestTruthReceivedMs>650.*last.run_id !== v.run_id/);
-assert.match(readFileSync(join(base,'index.html'),'utf8'),/app.js\?v=20261228-motion-r03/);
+assert.match(readFileSync(join(base,'index.html'),'utf8'),/app.js\?v=20261228-motion-r03b/);
 const model=new THREE.Group(), pose=createPocketCockpit(THREE);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
 const packet=(t,x,angle=0)=>{
@@ -147,3 +147,38 @@ assert.match(view,/pocketMotion.receive\(v.rendering_truth/);
 assert.match(view,/cockpitPose.draw\(model,shownExterior,drawFlightView\)/);
 assert.match(view,/renderer.setPixelRatio\(ratio\)/);
 console.log('PASS staged chase and free yaw, CG framing, guarded draw and restore');
+
+const {buildPocketForest}=await load('pocket-forest.mjs');
+const forest=new THREE.Group(), geometry=new THREE.BoxGeometry(), material=new THREE.MeshBasicMaterial();
+let disposed=0;
+function plant(parent,g,m,rows) {
+  const trees=new THREE.InstancedMesh(g,m,rows.length);
+  rows.forEach(([x,y,z],i)=>trees.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
+  trees.computeBoundingSphere();
+  trees.addEventListener('dispose',()=>disposed++);
+  parent.add(trees);
+  return trees;
+}
+const positions=[[0,0,-10],[10,5,-3],[0,0,20],[2400,0,0],[-2800,-500,50],[0,2450,0]];
+buildPocketForest(THREE,plant,{environment:'vaderland-33-meridian'},forest,geometry,material,positions);
+const cells=forest.children[0].children;
+assert.equal(cells.length,4);
+assert.equal(cells.reduce((a,m)=>a+m.count,0),positions.length);
+const cam=new THREE.PerspectiveCamera(72,1.6,.1,8000);
+const frustum=new THREE.Frustum();
+for(let yaw=0;yaw<360;yaw+=10){
+  cam.rotation.y=yaw*Math.PI/180;
+  cam.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  for(const cell of cells){
+    if(frustum.intersectsObject(cell))continue;
+    const transform=new THREE.Matrix4();
+    for(let i=0;i<cell.count;i++){
+      cell.getMatrixAt(i,transform);
+      assert.equal(frustum.intersectsBox(new THREE.Box3().setFromObject(new THREE.Mesh(geometry,material)).applyMatrix4(transform)),false);
+    }
+  }
+}
+geometry.dispose();
+assert.equal(disposed,cells.length);
+console.log('PASS forest frustum sweep, instance counts and disposal');
